@@ -2,15 +2,12 @@
   "/_app": "pages/_app.js",
   "/_error": "pages/_error.js",
   "/_document": "pages/_document.js",
-  "/dashboard": "pages/dashboard.js",
   "/dashboard/user-restaurant-access": "pages/dashboard/user-restaurant-access.js",
-  "/dashboard/restaurant-settings": "pages/dashboard/restaurant-settings.js",
-  "/dashboard/general-settings": "pages/dashboard/general-settings.js",
   "/dashboard/restaurants": "pages/dashboard/restaurants.js",
+  "/dashboard/restaurant-settings": "pages/dashboard/restaurant-settings.js",
+  "/dashboard/timecards": "pages/dashboard/timecards.js",
   "/dashboard/employees": "pages/dashboard/employees.js",
-  "/": "pages/index.js",
-  "/dashboard/skills": "pages/dashboard/skills.js",
+  "/dashboard/general-settings": "pages/dashboard/general-settings.js",
   "/dashboard/termination-reasons": "pages/dashboard/termination-reasons.js",
-  "/dashboard/labor-groups": "pages/dashboard/labor-groups.js",
   "/dashboard/users": "pages/dashboard/users.js"
 }
