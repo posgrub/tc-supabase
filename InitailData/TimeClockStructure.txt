@@ -1,0 +1,56 @@
+my-Clock-In-Out-app/
+│
+├── prisma/                   # Prisma ORM
+│   ├── schema.prisma         # Prisma schema reflecting your SQL schema
+│   └── seed.ts               # Populates database with initial/default data
+│
+├── backend/                  # Node.js API (Express)
+│   ├── server.ts             # Entry point for Express server
+│   ├── routes/               # REST API Routes
+│   │   ├── auth.ts           # Login/Register endpoints
+│   │   ├── users.ts         
+│   │   ├── restaurants.ts      
+│   │   ├── restaurant-settings.ts
+│   │   ├── labor-groups.ts
+│   │   ├── skills.ts
+│   │   ├── termination-reasonsts
+│   │   └── jobs.ts
+│   │   ├── employees.ts          # API: CRUD for Employees
+│   │   ├── timecards.ts          # API: CRUD for TimeCards
+│   │   ├── user-retaurant-settings.ts      
+│   │   ├── genaral-settings.ts
+│   ├── controllers/          # Business logic
+│   ├── middleware/           # Auth middleware, error handling
+│   └── utils/                # Helper functions, validation, etc.
+│
+├── frontend/                 # Next.js App
+│   ├── pages/                # Next.js routing
+│   │   ├── index.tsx         # Login Page
+│   │   ├── register.tsx      # Register Page
+│   │   └── dashboard/        # Protected pages after login
+│   │       ├── index.tsx     # Landing with sidebar
+│   │       ├── users.tsx
+│   │       ├── restaurants.tsx
+│   │       ├── restaurant-settings.tsx
+│   │       ├── labor-groups.tsx
+│   │       ├── skills.tsx
+│   │       ├── termination-reasons.tsx
+│   │       └── jobs.tsx
+│   │       ├── employees.tsx
+│   │       ├── timecards.tsx
+│   │       ├── user-restaurant-settings.tsx
+│   │       ├── general-settings.tsx
+│   ├── components/           # Reusable UI components (NavBar, Layout, Forms)
+│   ├── context/              # Auth and app-wide context
+│   ├── styles/               # Global and module styles
+│   └── utils/                # API calls, helpers
+│
+├── .env                      # Environment variables
+├── package.json
+├── README.md
+└── tsconfig.json             # TypeScript config
+
+
+Database Name : tcdb1
+Database user: postgres 
+Database Password : Mojo&&75

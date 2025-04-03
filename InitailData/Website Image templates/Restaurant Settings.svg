@@ -1,0 +1,475 @@
+
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1440 900" width="1440" height="900" fill="none">
+  <rect width="1440" height="900" fill="#fff"></rect>
+  <g opacity="100%">
+    <rect x="413" y="327" width="563" height="85" fill="#c2c2c2" rx="0" filter="url(#filter_dshadow_0_0_0_00000014)"></rect>
+  </g>
+  <g opacity="100%">
+    <rect x="722" y="237" width="253" height="89" fill="#c2c2c2" rx="0" filter="url(#filter_dshadow_0_0_0_00000014)"></rect>
+  </g>
+  <g opacity="100%">
+    <rect x="413" y="237" width="267" height="89" fill="#c2c2c2" rx="0" filter="url(#filter_dshadow_0_0_0_00000014)"></rect>
+  </g>
+  <g opacity="100%">
+    <rect x="413" y="142" width="756" height="69" fill="#c2c2c2" rx="0" filter="url(#filter_dshadow_0_0_0_00000014)"></rect>
+  </g>
+  <g opacity="100%">
+    <rect x="413" y="40" width="758" height="100" fill="#c2c2c2" rx="0" filter="url(#filter_dshadow_0_0_0_00000014)"></rect>
+  </g>
+  <g opacity="100%">
+    <rect x="0" y="0" width="250" height="900" fill="#f0f1ff" stroke="#e5e7eb" stroke-width="0" rx="0" filter="url(#filter_dshadow_12_0_4_00000040)"></rect>
+  </g>
+  <g opacity="100%">
+    <text x="15" y="32" font-family="Roboto" font-size="16" fill="#030303" letter-spacing="0" font-weight="600" font-style="normal">Navigation</text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="15" y="55" width="218" height="36" fill="#94a3b8" stroke="#e5e7eb" stroke-width="0" rx="2"></rect>
+    <text x="124" y="77.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan></tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <text x="23" y="77.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Employees</text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="15" y="107" width="218" height="36" fill="#94a3b8" stroke="#e5e7eb" stroke-width="0" rx="2"></rect>
+    <text x="124" y="129.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan></tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <text x="23" y="129.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Jobs</text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="15" y="160" width="218" height="36" fill="#94a3b8" stroke="#e5e7eb" stroke-width="0" rx="2"></rect>
+    <text x="124" y="182.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan></tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <text x="23" y="182.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Labor Groups</text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="15" y="211" width="218" height="36" fill="#94a3b8" stroke="#e5e7eb" stroke-width="0" rx="2"></rect>
+    <text x="124" y="233.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan></tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <text x="23" y="233.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Skills</text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="15" y="263" width="218" height="36" fill="#94a3b8" stroke="#e5e7eb" stroke-width="0" rx="2"></rect>
+    <text x="124" y="285.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan></tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <text x="23" y="285.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Termination Reasons</text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="15" y="355" width="218" height="36" fill="#94a3b8" stroke="#e5e7eb" stroke-width="0" rx="2"></rect>
+    <text x="124" y="377.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan></tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <text x="23" y="373.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Restaurant Settings</text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="15" y="309" width="218" height="36" fill="#94a3b8" stroke="#e5e7eb" stroke-width="0" rx="2"></rect>
+    <text x="124" y="331.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan></tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <text x="20" y="331.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Time Cards</text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="593" y="87" width="120" height="36" fill="#94a3b8" rx="2" stroke="#e5e7eb" stroke-width="0"></rect>
+    <text x="601" y="109.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan>address</tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <text x="444" y="77.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Restaurant Name</text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="444" y="87" width="121" height="36" fill="#94a3b8" rx="2" stroke="#e5e7eb" stroke-width="0"></rect>
+    <text x="452" y="109.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan>restaurantName</tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <text x="593" y="83.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Address</text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="749" y="87" width="120" height="36" fill="#94a3b8" rx="2" stroke="#e5e7eb" stroke-width="0"></rect>
+    <text x="757" y="109.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan>state</tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <text x="748" y="82.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">State</text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="898" y="87" width="120" height="36" fill="#94a3b8" rx="2" stroke="#e5e7eb" stroke-width="0"></rect>
+    <text x="906" y="109.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan>city</tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <text x="909" y="80.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">City</text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="603" y="165" width="120" height="36" fill="#94a3b8" rx="2" stroke="#e5e7eb" stroke-width="0"></rect>
+    <text x="611" y="187.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan>id2</tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <text x="454" y="155.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Employeen ID Masks</text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="454" y="165" width="120" height="36" fill="#94a3b8" rx="2" stroke="#e5e7eb" stroke-width="0"></rect>
+    <text x="462" y="187.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan>xxx-xx-xxxx</tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="732" y="282" width="120" height="30" fill="#94a3b8" rx="2" stroke="#e5e7eb" stroke-width="0"></rect>
+    <text x="740" y="301.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan>startDate</tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <text x="732" y="278.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Start Date</text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="897" y="283" width="47" height="30" fill="#94a3b8" rx="2" stroke="#e5e7eb" stroke-width="0"></rect>
+    <text x="905" y="302.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan>7</tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <text x="897" y="279.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Lenght</text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="554" y="371" width="120" height="36" fill="#94a3b8" rx="2" stroke="#e5e7eb" stroke-width="0"></rect>
+    <text x="562" y="393.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan>endDate</tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <text x="414" y="367.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Start Date</text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="414" y="371" width="120" height="36" fill="#94a3b8" rx="2" stroke="#e5e7eb" stroke-width="0"></rect>
+    <text x="422" y="393.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan>startDate</tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <text x="554" y="368.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">End Day</text>
+  </g>
+  <g opacity="100%">
+    <text x="701" y="365.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Day Of Week</text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_10_0_0_0303031a)" x="694" y="372" width="144" height="36" fill="#fff" rx="10"></rect>
+    <text x="702" y="394.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan>day</tspan>
+    </text>
+    <svg xmlns="http://www.w3.org/2000/svg" height="14" width="14" viewBox="0 0 24 24" fill="#030303" x="816" y="383">
+      <path d="M0 0h24v24H0z" fill="none"></path>
+      <path d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z"></path>
+    </svg>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_10_0_0_0000001a)" x="377" y="818" width="120" height="36" fill="#00f" rx="8"></rect>
+    <text x="419.5" y="840.5" font-family="Roboto" font-size="14" fill="#fff" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan>Close</tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_10_0_0_0000001a)" x="509" y="818" width="120" height="36" fill="#00f" rx="8"></rect>
+    <text x="554" y="840.5" font-family="Roboto" font-size="14" fill="#fff" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan>Save</tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_10_0_0_0000001a)" x="1051" y="818" width="120" height="36" fill="#00f" rx="8"></rect>
+    <text x="1094" y="840.5" font-family="Roboto" font-size="14" fill="#fff" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan>Tools</tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_10_0_0_0000001a)" x="1189" y="818" width="120" height="36" fill="#00f" rx="8"></rect>
+    <text x="1227.5" y="840.5" font-family="Roboto" font-size="14" fill="#fff" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan>Cancel</tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="1038" y="87" width="120" height="36" fill="#94a3b8" rx="2" stroke="#e5e7eb" stroke-width="0"></rect>
+    <text x="1046" y="109.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan>zipCode</tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <text x="1049" y="80.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Zip Code</text>
+  </g>
+  <g opacity="100%" mask="url(#mask_2kyu5tkcq)">
+    <text x="430" y="193.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">1.</text>
+    <defs>
+      <mask id="mask_2kyu5tkcq">
+        <rect x="430" y="181" width="14" height="15" fill="white"></rect>
+      </mask>
+    </defs>
+  </g>
+  <g opacity="100%">
+    <text x="579" y="196.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">2.</text>
+  </g>
+  <g opacity="100%">
+    <rect x="748.5" y="178.5" width="19" height="21" fill="#fff" stroke="#3164f4" stroke-width="1" rx="5" filter="url(#filter_dshadow_4_0_2_0303031a)"></rect>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512" x="752.5" y="183.5" width="11" height="11" fill="#3164f4">
+      <path d="M438.6 105.4C451.1 117.9 451.1 138.1 438.6 150.6L182.6 406.6C170.1 419.1 149.9 419.1 137.4 406.6L9.372 278.6C-3.124 266.1-3.124 245.9 9.372 233.4C21.87 220.9 42.13 220.9 54.63 233.4L159.1 338.7L393.4 105.4C405.9 92.88 426.1 92.88 438.6 105.4H438.6z"></path>
+    </svg>
+  </g>
+  <g opacity="100%">
+    <text x="776" y="194.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">ID2 Mandatory</text>
+  </g>
+  <g opacity="100%">
+    <rect x="432.5" y="261.5" width="19" height="19" fill="#fff" stroke="#3164f4" stroke-width="1" rx="5" filter="url(#filter_dshadow_4_0_2_0303031a)"></rect>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512" x="436.5" y="265.5" width="11" height="11" fill="#3164f4">
+      <path d="M438.6 105.4C451.1 117.9 451.1 138.1 438.6 150.6L182.6 406.6C170.1 419.1 149.9 419.1 137.4 406.6L9.372 278.6C-3.124 266.1-3.124 245.9 9.372 233.4C21.87 220.9 42.13 220.9 54.63 233.4L159.1 338.7L393.4 105.4C405.9 92.88 426.1 92.88 438.6 105.4H438.6z"></path>
+    </svg>
+  </g>
+  <g opacity="100%" mask="url(#mask_y9ll1pamz)">
+    <text x="458" y="278.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Continous</text>
+    <defs>
+      <mask id="mask_y9ll1pamz">
+        <rect x="458" y="266" width="71" height="14" fill="white"></rect>
+      </mask>
+    </defs>
+  </g>
+  <g opacity="100%">
+    <rect x="542.5" y="260.5" width="19" height="19" fill="#fff" stroke="#3164f4" stroke-width="1" rx="5" filter="url(#filter_dshadow_4_0_2_0303031a)"></rect>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512" x="546.5" y="264.5" width="11" height="11" fill="#3164f4">
+      <path d="M438.6 105.4C451.1 117.9 451.1 138.1 438.6 150.6L182.6 406.6C170.1 419.1 149.9 419.1 137.4 406.6L9.372 278.6C-3.124 266.1-3.124 245.9 9.372 233.4C21.87 220.9 42.13 220.9 54.63 233.4L159.1 338.7L393.4 105.4C405.9 92.88 426.1 92.88 438.6 105.4H438.6z"></path>
+    </svg>
+  </g>
+  <g opacity="100%">
+    <text x="568" y="277.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Bi-Monthly</text>
+  </g>
+  <g opacity="100%">
+    <rect x="432.5" y="261.5" width="19" height="19" fill="#fff" stroke="#3164f4" stroke-width="1" rx="5" filter="url(#filter_dshadow_4_0_2_0303031a)"></rect>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512" x="436.5" y="265.5" width="11" height="11" fill="#3164f4">
+      <path d="M438.6 105.4C451.1 117.9 451.1 138.1 438.6 150.6L182.6 406.6C170.1 419.1 149.9 419.1 137.4 406.6L9.372 278.6C-3.124 266.1-3.124 245.9 9.372 233.4C21.87 220.9 42.13 220.9 54.63 233.4L159.1 338.7L393.4 105.4C405.9 92.88 426.1 92.88 438.6 105.4H438.6z"></path>
+    </svg>
+  </g>
+  <g opacity="100%" mask="url(#mask_lxfhofz2cf)">
+    <text x="458" y="278.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Continous</text>
+    <defs>
+      <mask id="mask_lxfhofz2cf">
+        <rect x="458" y="266" width="71" height="14" fill="white"></rect>
+      </mask>
+    </defs>
+  </g>
+  <g opacity="100%">
+    <text x="431" y="249.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Type</text>
+  </g>
+  <g opacity="100%" mask="url(#mask_e2fl2rc9vu)">
+    <text x="725" y="251.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Continuous Payroll Options</text>
+    <defs>
+      <mask id="mask_e2fl2rc9vu">
+        <rect x="725" y="239" width="188" height="14" fill="white"></rect>
+      </mask>
+    </defs>
+  </g>
+  <g opacity="100%">
+    <text x="414" y="339.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Bi-Monthly Payroll Options</text>
+  </g>
+  <g opacity="100%">
+    <rect x="411" y="441" width="388" height="276" fill="#c2c2c2" rx="0" filter="url(#filter_dshadow_0_0_0_00000014)"></rect>
+  </g>
+  <g opacity="100%">
+    <text x="432" y="527.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Daily</text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="470" y="515" width="120" height="36" fill="#94a3b8" rx="2" stroke="#e5e7eb" stroke-width="0"></rect>
+    <text x="478" y="537.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan></tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <text x="421" y="597.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Double</text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="470" y="583" width="120" height="36" fill="#94a3b8" rx="2" stroke="#e5e7eb" stroke-width="0"></rect>
+    <text x="478" y="605.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan></tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <text x="421" y="661.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Weekly</text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="470" y="648" width="120" height="36" fill="#94a3b8" rx="2" stroke="#e5e7eb" stroke-width="0"></rect>
+    <text x="478" y="670.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan></tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <text x="473" y="501.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Hours</text>
+  </g>
+  <g opacity="100%">
+    <text x="658" y="639.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Hours</text>
+  </g>
+  <g opacity="100%" mask="url(#mask_nxzs9n2rkp)">
+    <text x="660" y="686.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Warning</text>
+    <defs>
+      <mask id="mask_nxzs9n2rkp">
+        <rect x="660" y="674" width="52" height="14" fill="white"></rect>
+      </mask>
+    </defs>
+  </g>
+  <g opacity="100%">
+    <text x="411" y="453.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Overtime Options</text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="663" y="515" width="120" height="36" fill="#94a3b8" rx="2" stroke="#e5e7eb" stroke-width="0"></rect>
+    <text x="671" y="537.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan></tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <text x="620" y="527.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">6th</text>
+    <text x="620" y="543.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Day</text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="663" y="585" width="120" height="36" fill="#94a3b8" rx="2" stroke="#e5e7eb" stroke-width="0"></rect>
+    <text x="671" y="607.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan></tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <text x="623" y="597.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">7th</text>
+    <text x="623" y="613.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Day</text>
+  </g>
+  <g opacity="100%">
+    <rect x="623.5" y="671.5" width="19" height="19" fill="#fff" stroke="#3164f4" stroke-width="1" rx="5" filter="url(#filter_dshadow_4_0_2_0303031a)"></rect>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512" x="627.5" y="675.5" width="11" height="11" fill="#3164f4">
+      <path d="M438.6 105.4C451.1 117.9 451.1 138.1 438.6 150.6L182.6 406.6C170.1 419.1 149.9 419.1 137.4 406.6L9.372 278.6C-3.124 266.1-3.124 245.9 9.372 233.4C21.87 220.9 42.13 220.9 54.63 233.4L159.1 338.7L393.4 105.4C405.9 92.88 426.1 92.88 438.6 105.4H438.6z"></path>
+    </svg>
+  </g>
+  <g opacity="100%">
+    <text x="665" y="501.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Rate</text>
+  </g>
+  <g opacity="100%">
+    <rect x="823" y="432" width="597" height="153" fill="#c2c2c2" rx="0" filter="url(#filter_dshadow_0_0_0_00000014)"></rect>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="866" y="529" width="120" height="36" fill="#94a3b8" rx="2" stroke="#e5e7eb" stroke-width="0"></rect>
+    <text x="874" y="551.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan>Bartender Card</tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <text x="866" y="478.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Name</text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="869" y="484" width="124" height="36" fill="#94a3b8" rx="2" stroke="#e5e7eb" stroke-width="0"></rect>
+    <text x="877" y="506.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan>Food Handlers C</tspan>
+    </text>
+  </g>
+  <g opacity="100%" mask="url(#mask_ljax57k44)">
+    <text x="842" y="516.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">1.</text>
+    <defs>
+      <mask id="mask_ljax57k44">
+        <rect x="842" y="504" width="14" height="15" fill="white"></rect>
+      </mask>
+    </defs>
+  </g>
+  <g opacity="100%">
+    <text x="842" y="561.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">2.</text>
+  </g>
+  <g opacity="100%">
+    <rect x="998.5" y="497.5" width="19" height="21" fill="#fff" stroke="#3164f4" stroke-width="1" rx="5" filter="url(#filter_dshadow_4_0_2_0303031a)"></rect>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512" x="1002.5" y="502.5" width="11" height="11" fill="#3164f4">
+      <path d="M438.6 105.4C451.1 117.9 451.1 138.1 438.6 150.6L182.6 406.6C170.1 419.1 149.9 419.1 137.4 406.6L9.372 278.6C-3.124 266.1-3.124 245.9 9.372 233.4C21.87 220.9 42.13 220.9 54.63 233.4L159.1 338.7L393.4 105.4C405.9 92.88 426.1 92.88 438.6 105.4H438.6z"></path>
+    </svg>
+  </g>
+  <g opacity="100%">
+    <text x="998" y="479.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Enforce</text>
+  </g>
+  <g opacity="100%">
+    <rect x="997.5" y="541.5" width="19" height="21" fill="#fff" stroke="#3164f4" stroke-width="1" rx="5" filter="url(#filter_dshadow_4_0_2_0303031a)"></rect>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512" x="1001.5" y="546.5" width="11" height="11" fill="#3164f4">
+      <path d="M438.6 105.4C451.1 117.9 451.1 138.1 438.6 150.6L182.6 406.6C170.1 419.1 149.9 419.1 137.4 406.6L9.372 278.6C-3.124 266.1-3.124 245.9 9.372 233.4C21.87 220.9 42.13 220.9 54.63 233.4L159.1 338.7L393.4 105.4C405.9 92.88 426.1 92.88 438.6 105.4H438.6z"></path>
+    </svg>
+  </g>
+  <g opacity="100%" mask="url(#mask_7pzaejncp)">
+    <text x="822" y="444.5" font-family="Roboto" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Certification Date Options</text>
+    <defs>
+      <mask id="mask_7pzaejncp">
+        <rect x="822" y="432" width="169" height="15" fill="white"></rect>
+      </mask>
+    </defs>
+  </g>
+  <defs>
+    <filter id="filter_dshadow_12_0_4_00000040" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feFlood flood-opacity="0" result="bg-fix"></feFlood>
+      <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="alpha"></feColorMatrix>
+      <feOffset dx="0" dy="4"></feOffset>
+      <feGaussianBlur stdDeviation="6"></feGaussianBlur>
+      <feComposite in2="alpha" operator="out"></feComposite>
+      <feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.25 0"></feColorMatrix>
+      <feBlend mode="normal" in2="bg-fix" result="bg-fix-filter_dshadow_12_0_4_00000040"></feBlend>
+      <feBlend in="SourceGraphic" in2="bg-fix-filter_dshadow_12_0_4_00000040" result="shape"></feBlend>
+    </filter>
+    <filter id="filter_dshadow_0_0_0_00000014" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feFlood flood-opacity="0" result="bg-fix"></feFlood>
+      <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="alpha"></feColorMatrix>
+      <feOffset dx="0" dy="0"></feOffset>
+      <feGaussianBlur stdDeviation="0"></feGaussianBlur>
+      <feComposite in2="alpha" operator="out"></feComposite>
+      <feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.08 0"></feColorMatrix>
+      <feBlend mode="normal" in2="bg-fix" result="bg-fix-filter_dshadow_0_0_0_00000014"></feBlend>
+      <feBlend in="SourceGraphic" in2="bg-fix-filter_dshadow_0_0_0_00000014" result="shape"></feBlend>
+    </filter>
+    <filter id="filter_dshadow_10_0_0_0303031a" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feFlood flood-opacity="0" result="bg-fix"></feFlood>
+      <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="alpha"></feColorMatrix>
+      <feOffset dx="0" dy="0"></feOffset>
+      <feGaussianBlur stdDeviation="5"></feGaussianBlur>
+      <feComposite in2="alpha" operator="out"></feComposite>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.011764705882352941 0 0 0 0 0.011764705882352941 0 0 0 0 0.011764705882352941 0 0 0 0.1 0"></feColorMatrix>
+      <feBlend mode="normal" in2="bg-fix" result="bg-fix-filter_dshadow_10_0_0_0303031a"></feBlend>
+      <feBlend in="SourceGraphic" in2="bg-fix-filter_dshadow_10_0_0_0303031a" result="shape"></feBlend>
+    </filter>
+    <filter id="filter_dshadow_10_0_0_0000001a" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feFlood flood-opacity="0" result="bg-fix"></feFlood>
+      <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="alpha"></feColorMatrix>
+      <feOffset dx="0" dy="0"></feOffset>
+      <feGaussianBlur stdDeviation="5"></feGaussianBlur>
+      <feComposite in2="alpha" operator="out"></feComposite>
+      <feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.1 0"></feColorMatrix>
+      <feBlend mode="normal" in2="bg-fix" result="bg-fix-filter_dshadow_10_0_0_0000001a"></feBlend>
+      <feBlend in="SourceGraphic" in2="bg-fix-filter_dshadow_10_0_0_0000001a" result="shape"></feBlend>
+    </filter>
+    <filter id="filter_dshadow_4_0_2_0303031a" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feFlood flood-opacity="0" result="bg-fix"></feFlood>
+      <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="alpha"></feColorMatrix>
+      <feOffset dx="0" dy="2"></feOffset>
+      <feGaussianBlur stdDeviation="2"></feGaussianBlur>
+      <feComposite in2="alpha" operator="out"></feComposite>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.011764705882352941 0 0 0 0 0.011764705882352941 0 0 0 0 0.011764705882352941 0 0 0 0.1 0"></feColorMatrix>
+      <feBlend mode="normal" in2="bg-fix" result="bg-fix-filter_dshadow_4_0_2_0303031a"></feBlend>
+      <feBlend in="SourceGraphic" in2="bg-fix-filter_dshadow_4_0_2_0303031a" result="shape"></feBlend>
+    </filter>
+    <style id="google">@import url(https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100;0,300;0,400;0,500;0,700;0,900;1,100;1,300;1,400;1,500;1,700;1,900&amp;display=swap);
+</style>
+    <style id="brand"></style>
+  </defs>
+</svg>

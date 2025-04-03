@@ -1,0 +1,66 @@
+
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1440 900" width="1440" height="900" fill="none">
+  <rect width="1440" height="900" fill="#fff"></rect>
+  <g opacity="100%">
+    <rect x="620" y="134" width="288" height="364" fill="#f0f1ff" stroke="#e5e7eb" stroke-width="0" rx="8" filter="url(#filter_dshadow_12_0_4_00000040)"></rect>
+  </g>
+  <g opacity="100%">
+    <text x="652" y="191" font-family="Lexend Deca" font-size="24" fill="#030303" letter-spacing="0" font-weight="600" font-style="normal">
+      <tspan x="678">Welcome Back!</tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <text x="652" y="237" font-family="Lexend Deca" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Email Address</text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="652.5" y="250.5" width="235" height="37" fill="#fff" rx="2" stroke="#ececec" stroke-width="1"></rect>
+    <text x="660.5" y="274" font-family="Lexend Deca" font-size="14" fill="#94a3b8" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan>Enter your email</tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <text x="652" y="319" font-family="Lexend Deca" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">Password</text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="652.5" y="332.5" width="235" height="37" fill="#fff" rx="2" stroke="#ececec" stroke-width="1"></rect>
+    <text x="660.5" y="356" font-family="Lexend Deca" font-size="14" fill="#94a3b8" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan>Enter your password</tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <rect filter="url(#filter_dshadow_0_0_0_00000014)" x="652" y="386" width="236" height="36" fill="#030303" stroke="#e5e7eb" stroke-width="0" rx="2"></rect>
+    <text x="751" y="409" font-family="Lexend Deca" font-size="14" fill="#fff" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan>Login</tspan>
+    </text>
+  </g>
+  <g opacity="100%">
+    <text x="652" y="461" font-family="Lexend Deca" font-size="14" fill="#030303" letter-spacing="0" font-weight="normal" font-style="normal">
+      <tspan x="663">Don&apos;t have an account? Sign up</tspan>
+    </text>
+  </g>
+  <defs>
+    <filter id="filter_dshadow_12_0_4_00000040" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feFlood flood-opacity="0" result="bg-fix"></feFlood>
+      <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="alpha"></feColorMatrix>
+      <feOffset dx="0" dy="4"></feOffset>
+      <feGaussianBlur stdDeviation="6"></feGaussianBlur>
+      <feComposite in2="alpha" operator="out"></feComposite>
+      <feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.25 0"></feColorMatrix>
+      <feBlend mode="normal" in2="bg-fix" result="bg-fix-filter_dshadow_12_0_4_00000040"></feBlend>
+      <feBlend in="SourceGraphic" in2="bg-fix-filter_dshadow_12_0_4_00000040" result="shape"></feBlend>
+    </filter>
+    <filter id="filter_dshadow_0_0_0_00000014" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feFlood flood-opacity="0" result="bg-fix"></feFlood>
+      <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="alpha"></feColorMatrix>
+      <feOffset dx="0" dy="0"></feOffset>
+      <feGaussianBlur stdDeviation="0"></feGaussianBlur>
+      <feComposite in2="alpha" operator="out"></feComposite>
+      <feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.08 0"></feColorMatrix>
+      <feBlend mode="normal" in2="bg-fix" result="bg-fix-filter_dshadow_0_0_0_00000014"></feBlend>
+      <feBlend in="SourceGraphic" in2="bg-fix-filter_dshadow_0_0_0_00000014" result="shape"></feBlend>
+    </filter>
+    <style id="google">@import url(https://fonts.googleapis.com/css2?family=Lexend+Deca:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900&amp;display=swap);
+</style>
+    <style id="brand"></style>
+  </defs>
+</svg>
