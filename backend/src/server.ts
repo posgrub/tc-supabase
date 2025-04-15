@@ -4,12 +4,20 @@ import dotenv from 'dotenv';
 import { PrismaClient } from '@prisma/client';
 import authRoutes from './routes/auth';
 import userRoutes from './routes/users';
+import restaurantsRouter from './routes/restaurants';
+import userRestaurantAccessRouter from './routes/user-restaurant-access';
+import restaurantSettingsRouter from './routes/restaurant-settings';
+import laborGroupsRouter from './routes/labor-groups';
+import skillsRouter from './routes/skills';
+import terminationReasonsRouter from './routes/termination-reasons';
+import jobsRouter from './routes/jobs';
+import employeesRouter from './routes/employees';
 
 dotenv.config();
 
 const app = express();
 const prisma = new PrismaClient();
-const port = process.env.PORT || 3001;
+const PORT = process.env.PORT || 3001;
 
 // Middleware
 app.use(cors());
@@ -18,6 +26,14 @@ app.use(express.json());
 // Routes
 app.use('/auth', authRoutes);
 app.use('/users', userRoutes);
+app.use('/restaurants', restaurantsRouter);
+app.use('/user-restaurant-access', userRestaurantAccessRouter);
+app.use('/restaurant-settings', restaurantSettingsRouter);
+app.use('/labor-groups', laborGroupsRouter);
+app.use('/skills', skillsRouter);
+app.use('/termination-reasons', terminationReasonsRouter);
+app.use('/jobs', jobsRouter);
+app.use('/employees', employeesRouter);
 
 // Health check endpoint
 app.get('/health', (req, res) => {
@@ -31,6 +47,6 @@ app.use((err: Error, req: express.Request, res: express.Response, next: express.
 });
 
 // Start server
-app.listen(port, () => {
-  console.log(`Server is running on port ${port}`);
+app.listen(PORT, () => {
+  console.log(`Server is running on port ${PORT}`);
 }); 

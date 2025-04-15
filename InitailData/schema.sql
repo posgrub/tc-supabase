@@ -1,3 +1,4 @@
+-- Very Important SET LOCAL app.current_user_id = '123'; -- inside each DB transaction
 -- ========================================================================
 -- 1. ENUM TYPES
 -- ========================================================================
@@ -17,48 +18,75 @@ CREATE TYPE skill_level AS ENUM ('0','1','2','3','4','5','6','7','8','9','10');
 -- 2. TABLE DEFINITIONS
 -- ========================================================================
 
--- 2.1 Users: Stores system user accounts.
-CREATE TABLE users (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    user_id UUID DEFAULT gen_random_uuid(),
-    user_email TEXT NOT NULL UNIQUE CHECK (user_email ~* $$^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$$),
-    password_hash TEXT NOT NULL,
-    address TEXT NOT NULL DEFAULT '',
-    phone TEXT NOT NULL DEFAULT '',
-    is_super_admin BOOLEAN GENERATED ALWAYS AS (id = 1) STORED
-    , created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-    , updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+-- 2.0 Companies: Represents a business entity that can have multiple restaurants and users
+CREATE TABLE companies (
+    company_id SERIAL PRIMARY KEY,
+    company_name TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 
+-- 2.1 Users: Stores system user accounts.
+CREATE TABLE users (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_email TEXT NOT NULL UNIQUE CHECK (user_email ~* $$^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$$),
+    company_id INT REFERENCES companies(company_id),
+    password_hash TEXT NOT NULL,
+    address TEXT  DEFAULT '',
+    state TEXT  DEFAULT '',
+    zip_code TEXT  DEFAULT '',
+    phone TEXT DEFAULT '',
+	is_company_admin BOOLEAN NOT NULL DEFAULT FALSE,
+    is_super_admin BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 
--- Prevent deletion of the original (first) user with id = 1
-CREATE OR REPLACE FUNCTION prevent_first_user_deletion()
+-- Prevent deletion of any super admin
+CREATE OR REPLACE FUNCTION prevent_super_admin_deletion()
 RETURNS TRIGGER AS $$
 BEGIN
-    IF OLD.id = 1 THEN
-        RAISE EXCEPTION 'Cannot delete the original system user (id = 1)';
+    IF OLD.is_super_admin THEN
+        RAISE EXCEPTION 'Cannot delete a super admin user';
     END IF;
     RETURN OLD;
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE TRIGGER trg_prevent_first_user_deletion
+CREATE TRIGGER trg_prevent_super_admin_deletion
 BEFORE DELETE ON users
 FOR EACH ROW
-EXECUTE FUNCTION prevent_first_user_deletion();
+EXECUTE FUNCTION prevent_super_admin_deletion();
+
+
+
+-- ========================================================================
+-- GENERAL SETTINGS TABLE FOR GLOBAL CONFIGURATION
+-- ========================================================================
+CREATE TABLE general_settings (
+    setting_id SERIAL PRIMARY KEY,
+    company_id INT NOT NULL REFERENCES companies(company_id),
+    enable_audit_logs BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (company_id)
+);
+
+
 
 -- 2.1a UserRestaurantAccess: Assigns restaurants to users with permissions.
 
 
 -- 2.1 Restaurants: Each user can have multiple restaurants.
+-- 2.1 Restaurants: Each company can have multiple restaurants.
 CREATE TABLE restaurants (
     restaurant_id SERIAL PRIMARY KEY,
-    user_id BIGINT NOT NULL REFERENCES users(id),
-    restaurant_name TEXT NOT NULL
-    , created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-    , updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    company_id INT NOT NULL REFERENCES companies(company_id) ON DELETE CASCADE,
+    restaurant_name TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
 -- 2.2 RestaurantSettings: Stores configuration details for each restaurant.
 CREATE TABLE restaurant_settings (
     restaurant_settings_id SERIAL PRIMARY KEY,
@@ -107,36 +135,46 @@ CREATE TABLE user_restaurant_access (
     can_edit_time_cards BOOLEAN NOT NULL DEFAULT FALSE,
     can_edit_employees BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (user_id, restaurant_id)
+
 );
 
 -- 2.3 LaborGroups: Lookup table for labor groups (1-20).
 CREATE TABLE labor_groups (
-    labor_group_id SERIAL PRIMARY KEY CHECK (labor_group_id BETWEEN 1 AND 20),
+    id SERIAL PRIMARY KEY,
+    labor_group_number SMALLINT CHECK (labor_group_number BETWEEN 1 AND 20),
     restaurant_id INT NOT NULL REFERENCES restaurants(restaurant_id),
-    name TEXT NOT NULL
+    name TEXT NOT NULL,
+    UNIQUE (restaurant_id, labor_group_number)
 );
+
 
 -- 2.4 Skills: Lookup table for skills (1-20).
 CREATE TABLE skills (
-    skill_id SERIAL PRIMARY KEY CHECK (skill_id BETWEEN 1 AND 20),
+    id SERIAL PRIMARY KEY,
+    skill_number SMALLINT CHECK (skill_number BETWEEN 1 AND 20),
     restaurant_id INT NOT NULL REFERENCES restaurants(restaurant_id),
     name TEXT NOT NULL,
-    code TEXT NOT NULL DEFAULT ''
+    code TEXT NOT NULL DEFAULT '',
+    UNIQUE (restaurant_id, skill_number)
 );
+
 
 -- 2.5 TerminationReasons: Lookup table for termination reasons (1-20).
 CREATE TABLE termination_reasons (
-    termination_id INT PRIMARY KEY CHECK (termination_id BETWEEN 1 AND 20),
+    termination_reasons_id SERIAL PRIMARY KEY,
+    termination_reason_number SMALLINT CHECK (termination_reason_number BETWEEN 1 AND 20),
     restaurant_id INT NOT NULL REFERENCES restaurants(restaurant_id),
     name TEXT NOT NULL,
-    reason TEXT NOT NULL DEFAULT ''
+    reason TEXT NOT NULL DEFAULT '',
+    UNIQUE (restaurant_id, termination_reason_number)
 );
 
 -- 2.6 Jobs: Stores job definitions (1-64).
 CREATE TABLE jobs (
-    job_id INT PRIMARY KEY CHECK (job_id BETWEEN 1 AND 64),
+    jobs_id SERIAL PRIMARY KEY,
+    job_number SMALLINT CHECK (job_number BETWEEN 1 AND 64),
     restaurant_id INT NOT NULL REFERENCES restaurants(restaurant_id),
-    labor_group_id INT NOT NULL REFERENCES labor_groups(labor_group_id),
+    labor_group_id INT NOT NULL REFERENCES labor_groups(id),
     name TEXT NOT NULL,
     external_id TEXT NOT NULL DEFAULT '',
     is_active BOOLEAN NOT NULL DEFAULT FALSE,
@@ -156,7 +194,8 @@ CREATE TABLE jobs (
     break1_after INT CHECK (break1_after BETWEEN 0 AND 999) DEFAULT 0,
     break2_after INT CHECK (break2_after BETWEEN 0 AND 999) DEFAULT 0,
     is_admin BOOLEAN NOT NULL DEFAULT FALSE,
-    is_employee BOOLEAN NOT NULL DEFAULT FALSE
+    is_employee BOOLEAN NOT NULL DEFAULT FALSE,
+    UNIQUE (restaurant_id, job_number)
 );
 
 
@@ -170,7 +209,7 @@ CREATE TABLE employees (
     first_name TEXT NOT NULL,
     last_name TEXT NOT NULL,
     nickname TEXT NOT NULL,
-    access_code TEXT UNIQUE CHECK (access_code ~ '^[0-9]{4}$'),
+    access_code TEXT CHECK (access_code ~ '^[0-9]{4}$'),
     id1 TEXT NOT NULL DEFAULT '',
     id2 TEXT NOT NULL DEFAULT '',
     address TEXT NOT NULL DEFAULT '',
@@ -185,7 +224,7 @@ CREATE TABLE employees (
     hire_date DATE,
     last_raise_date DATE,
     termination_date DATE,
-    termination_id INT REFERENCES termination_reasons(termination_id),
+    termination_id INT REFERENCES termination_reasons(termination_reasons_id),
     status employment_status NOT NULL DEFAULT 'Active',
     language_status language_status NOT NULL DEFAULT 'English',
     w4_status w4_status NOT NULL DEFAULT 'Single',
@@ -196,15 +235,18 @@ CREATE TABLE employees (
     cert_date2 DATE,
     require_card BOOLEAN DEFAULT FALSE,
     clock_in_out BOOLEAN DEFAULT FALSE,
-    job1 INT NOT NULL REFERENCES jobs(job_id),
-    job2 INT REFERENCES jobs(job_id),
-    job3 INT REFERENCES jobs(job_id),
-    job4 INT REFERENCES jobs(job_id),
-    job5 INT REFERENCES jobs(job_id),
-    job6 INT REFERENCES jobs(job_id),
+    job1 INT NOT NULL REFERENCES jobs(jobs_id),
+    job2 INT REFERENCES jobs(jobs_id),
+    job3 INT REFERENCES jobs(jobs_id),
+    job4 INT REFERENCES jobs(jobs_id),
+    job5 INT REFERENCES jobs(jobs_id),
+    job6 INT REFERENCES jobs(jobs_id),
     pay_rate1 NUMERIC(5,2) NOT NULL DEFAULT 0.00,
     pay_rate2 NUMERIC(5,2) NOT NULL DEFAULT 0.00,
     pay_rate3 NUMERIC(5,2) NOT NULL DEFAULT 0.00,
+	pay_rate4 NUMERIC(5,2) NOT NULL DEFAULT 0.00,
+    pay_rate5 NUMERIC(5,2) NOT NULL DEFAULT 0.00,
+    pay_rate6 NUMERIC(5,2) NOT NULL DEFAULT 0.00,
     level1 skill_level NOT NULL DEFAULT '0',
     level2 skill_level NOT NULL DEFAULT '0',
     level3 skill_level NOT NULL DEFAULT '0',
@@ -224,10 +266,10 @@ CREATE TABLE employees (
     level17 skill_level NOT NULL DEFAULT '0',
     level18 skill_level NOT NULL DEFAULT '0',
     level19 skill_level NOT NULL DEFAULT '0',
-    level20 skill_level NOT NULL DEFAULT '0'
-
-    , created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-    , updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    level20 skill_level NOT NULL DEFAULT '0',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT unique_restaurant_access_code UNIQUE (restaurant_id, access_code)
 );
 
 -- 2.9 TimeCards: Stores clock-in and clock-out records
@@ -235,7 +277,7 @@ CREATE TABLE time_cards (
     time_card_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     restaurant_id INT NOT NULL REFERENCES restaurants(restaurant_id),
     owner_id INT REFERENCES employees(employee_id),
-    job_id INT REFERENCES jobs(job_id),
+    jobs_id INT REFERENCES jobs(jobs_id),
     pay_rate NUMERIC(10, 2),                 -- Pay Rate in Jobs
     deleted BOOLEAN DEFAULT FALSE,            -- False Is Recorded Deleted
     delete_count INT,                         -- For Later Use
@@ -309,48 +351,59 @@ CREATE TABLE time_cards (
 -- ========================================================================
 -- 3. FUNCTION & TRIGGER FOR DEFAULT DATA POPULATION
 -- ========================================================================
+
+-- 3.1 Trigger Function to Auto Update updated_at
+CREATE OR REPLACE FUNCTION set_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+-- 3.2 Trigger to Populate Defaults for Restaurant
 CREATE OR REPLACE FUNCTION populate_defaults(_restaurant_id INT)
 RETURNS VOID AS $$
 BEGIN
     -- labor_groups
-    INSERT INTO labor_groups (restaurant_id, labor_group_id, name)
+    INSERT INTO labor_groups (restaurant_id, labor_group_number, name)
     VALUES (_restaurant_id, 1, 'FOH'), (_restaurant_id, 2, 'BOH'), (_restaurant_id, 3, 'Management')
-    ON CONFLICT (labor_group_id) DO NOTHING;
+    ON CONFLICT (restaurant_id, labor_group_number) DO NOTHING;
 
     FOR i IN 4..20 LOOP
-        INSERT INTO labor_groups (restaurant_id, labor_group_id, name)
+        INSERT INTO labor_groups (restaurant_id, labor_group_number, name)
         VALUES (_restaurant_id, i, 'Group ' || i)
-        ON CONFLICT (labor_group_id) DO NOTHING;
+        ON CONFLICT (restaurant_id, labor_group_number) DO NOTHING;
     END LOOP;
 
     -- termination_reasons
-    INSERT INTO termination_reasons (restaurant_id, termination_id, name, reason)
+    INSERT INTO termination_reasons (restaurant_id, termination_reason_number, name, reason)
     VALUES
         (_restaurant_id, 1, 'Late', 'Employee was consistently late beyond the allowed limit.'),
         (_restaurant_id, 2, 'Rude', 'Employee exhibited inappropriate behavior.'),
         (_restaurant_id, 3, 'Theft', 'Employee was found guilty of theft.')
-    ON CONFLICT (termination_id) DO NOTHING;
+    ON CONFLICT (restaurant_id, termination_reason_number) DO NOTHING;
 
     FOR i IN 4..20 LOOP
-        INSERT INTO termination_reasons (restaurant_id, termination_id, name, reason)
+        INSERT INTO termination_reasons (restaurant_id, termination_reason_number, name, reason)
         VALUES (_restaurant_id, i, 'Reason ' || i, 'Description ' || i)
-        ON CONFLICT (termination_id) DO NOTHING;
+        ON CONFLICT (restaurant_id, termination_reason_number) DO NOTHING;
     END LOOP;
 
     -- skills
-    INSERT INTO skills (restaurant_id, skill_id, name, code)
+    INSERT INTO skills (restaurant_id, skill_number, name, code)
     VALUES (_restaurant_id, 1, 'Cook', 'C'), (_restaurant_id, 2, 'Server', 'S'), (_restaurant_id, 3, 'Bartender', 'B')
-    ON CONFLICT (skill_id) DO NOTHING;
+    ON CONFLICT (restaurant_id, skill_number) DO NOTHING;
 
     FOR i IN 4..20 LOOP
-        INSERT INTO skills (restaurant_id, skill_id, name, code)
+        INSERT INTO skills (restaurant_id, skill_number, name, code)
         VALUES (_restaurant_id, i, 'Skill ' || i, 'Code' || i)
-        ON CONFLICT (skill_id) DO NOTHING;
+        ON CONFLICT (restaurant_id, skill_number) DO NOTHING;
     END LOOP;
 
     -- Insert default jobs
     INSERT INTO jobs (
-        job_id, restaurant_id, labor_group_id, name, external_id, is_active,
+        job_number, restaurant_id, labor_group_id, name, external_id, is_active,
         overtime_daily, overtime_double, overtime_weekly, overtime_consecutive_day_overtime,
         grace_periods_early_in, grace_periods_early_out, grace_periods_late_in, grace_periods_late_out,
         break1_duration, break2_duration, break1_required, break2_required, break1_after, break2_after,
@@ -359,11 +412,11 @@ BEGIN
         (1, _restaurant_id, 1, 'Server', '', TRUE, 0, 0, 0, FALSE, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, FALSE, TRUE),
         (2, _restaurant_id, 3, 'Manager', '', TRUE, 0, 0, 0, FALSE, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, TRUE, TRUE),
         (3, _restaurant_id, 1, 'Bartender', '', TRUE, 0, 0, 0, FALSE, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, FALSE, TRUE)
-    ON CONFLICT (job_id) DO NOTHING;
+    ON CONFLICT (restaurant_id, job_number) DO NOTHING;
 
     FOR i IN 4..64 LOOP
         INSERT INTO jobs (
-            job_id, restaurant_id, labor_group_id, name, external_id, is_active,
+            job_number, restaurant_id, labor_group_id, name, external_id, is_active,
             overtime_daily, overtime_double, overtime_weekly, overtime_consecutive_day_overtime,
             grace_periods_early_in, grace_periods_early_out, grace_periods_late_in, grace_periods_late_out,
             break1_duration, break2_duration, break1_required, break2_required, break1_after, break2_after,
@@ -374,26 +427,45 @@ BEGIN
             0, 0, 0, 0,
             0, 0, 0, 0, 0, 0,
             FALSE, TRUE
-        ) ON CONFLICT (job_id) DO NOTHING;
+        ) ON CONFLICT (restaurant_id, job_number) DO NOTHING;
     END LOOP;
-
+	
+	
     -- Insert test employee
     INSERT INTO employees (
-        restaurant_id, first_name, last_name, nickname, access_code, status, language_status,
-        w4_status, w4_amount, salary_day, job1, pay_rate1, pay_rate2, pay_rate3,
-        level1, level2, level3,
+        restaurant_id, first_name, last_name, nickname, access_code,
         id1, id2, address, city, state, zip_code,
         phone1, phone2, emergency_contact, email_address,
-        hire_date, require_card, clock_in_out
+        birth_date, hire_date, last_raise_date, termination_date,
+        termination_id, status, language_status, w4_status, w4_amount, w4_allowances,
+        salary_day, cert_date1, cert_date2,
+        require_card, clock_in_out,
+        job1, job2, job3, job4, job5, job6,
+        pay_rate1, pay_rate2, pay_rate3,pay_rate4, pay_rate5, pay_rate6,
+        level1, level2, level3, level4, level5, level6,
+        level7, level8, level9, level10, level11, level12,
+        level13, level14, level15, level16, level17, level18,
+        level19, level20,
+        created_at, updated_at
     ) VALUES (
-        _restaurant_id, 'John', 'Doe', 'Johnny', '1234', 'Active', 'English',
-        'Single', 0.00, 100.00, 1, 15.00, 15.00, 15.00,
-        '5', '3', '2',
+        _restaurant_id, 'John', 'Doe', 'Johnny', '1234',
         '', '', '', '', 'TX', '',
         '', '', '', '',
-        CURRENT_DATE, FALSE, FALSE
+        CURRENT_DATE, CURRENT_DATE, NULL, NULL,
+        NULL, 'Active', 'English', 'Single', 0.00, 0,
+        100.00, NULL, NULL,
+        FALSE, FALSE,
+        1, NULL, NULL, NULL, NULL, NULL,
+        15.00, 15.00, 15.00,0.0, 0.0, 0.0,
+        '5', '3', '2', '0', '0', '0',
+        '0', '0', '0', '0', '0', '0',
+        '0', '0', '0', '0', '0', '0',
+        '0', '0',
+        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
     ) ON CONFLICT DO NOTHING;
 
+
+    -- Insert restaurant settings
     INSERT INTO restaurant_settings (restaurant_id)
     VALUES (_restaurant_id)
     ON CONFLICT (restaurant_id) DO NOTHING;
@@ -401,36 +473,95 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
--- 3.1 Trigger to populate defaults when a Restaurant is inserted
+
+--Trigger Function (with super admin assignment)
 CREATE OR REPLACE FUNCTION trg_populate_on_restaurant_insert()
 RETURNS TRIGGER AS $$
+DECLARE
+    _super_admin_id BIGINT;
 BEGIN
+    -- Step 1: Populate default jobs, skills, labor groups, etc.
     PERFORM populate_defaults(NEW.restaurant_id);
+
+    -- Step 2: Look up the super admin for this restaurant's company
+    SELECT id INTO _super_admin_id
+    FROM users
+    WHERE company_id = NEW.company_id AND is_super_admin = TRUE
+    LIMIT 1;
+
+    -- Step 3: Assign full restaurant access to the super admin
+    IF _super_admin_id IS NOT NULL THEN
+        INSERT INTO user_restaurant_access (
+            user_id, restaurant_id,
+            can_edit_users, can_edit_labor, can_edit_settings,
+            can_edit_skills, can_edit_termination_reasons,
+            can_edit_time_cards, can_edit_employees
+        ) VALUES (
+            _super_admin_id, NEW.restaurant_id,
+            TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE
+        )
+        ON CONFLICT (user_id, restaurant_id) DO NOTHING;
+    END IF;
+
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
+
 
 CREATE TRIGGER trg_populate_defaults_after_insert
 AFTER INSERT ON restaurants
 FOR EACH ROW
 EXECUTE FUNCTION trg_populate_on_restaurant_insert();
 
+-- Auto-update updated_at triggers
+CREATE TRIGGER trg_users_updated
+BEFORE UPDATE ON users
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER trg_companies_updated
+BEFORE UPDATE ON companies
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER trg_restaurants_updated
+BEFORE UPDATE ON restaurants
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER trg_employees_updated
+BEFORE UPDATE ON employees
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER trg_time_cards_updated
+BEFORE UPDATE ON time_cards
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER trg_general_settings_updated
+BEFORE UPDATE ON general_settings
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_at();
+
+
 
 -- ========================================================================
 -- 4. INDEXES
 -- ========================================================================
+CREATE INDEX idx_users_company_id ON users(company_id);
+CREATE INDEX idx_restaurants_company_id ON restaurants(company_id);
 
 -- Users
 CREATE INDEX idx_users_created_at ON users (created_at);
 
--- Restaurants
-CREATE INDEX idx_restaurants_user_id ON restaurants (user_id);
-
 -- UserRestaurantAccess
+CREATE INDEX idx_user_restaurant_access_user_restaurant ON user_restaurant_access(user_id, restaurant_id);
 CREATE INDEX idx_access_user_id ON user_restaurant_access (user_id);
 CREATE INDEX idx_access_restaurant_id ON user_restaurant_access (restaurant_id);
 
 -- Employees
+CREATE INDEX idx_employees_last_name ON employees (last_name);
 CREATE INDEX idx_employees_restaurant_id ON employees (restaurant_id);
 CREATE INDEX idx_employees_access_code ON employees (access_code);
 CREATE INDEX idx_employees_status ON employees (status);
@@ -453,5 +584,9 @@ CREATE INDEX idx_timecards_owner_id ON time_cards (owner_id);
 CREATE INDEX idx_timecards_timein ON time_cards (time_in);
 CREATE INDEX idx_timecards_timeout ON time_cards (time_out);
 
+-- Unique constraint for super admin
+CREATE UNIQUE INDEX idx_unique_company_super_admin
+ON users (company_id)
+WHERE is_super_admin = TRUE;
 -- Usage example:
 -- SELECT populate_defaults(<restaurant_id>);

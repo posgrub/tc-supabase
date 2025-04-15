@@ -1,11 +1,10 @@
 my-Clock-In-Out-app/
 │
-├── prisma/                   # Prisma ORM
-│   ├── schema.prisma         # Prisma schema reflecting your SQL schema
-│   └── seed.ts               # Populates database with initial/default data
-│
 ├── backend/                  # Node.js API (Express)
 │   ├── server.ts             # Entry point for Express server
+|   |── prisma/               # Prisma ORM
+|   |   |── schema.prisma     # Prisma schema reflecting your SQL schema
+|   |   |── seed.ts           # Populates database with initial/default data
 │   ├── routes/               # REST API Routes
 │   │   ├── auth.ts           # Login/Register endpoints
 │   │   ├── users.ts         
@@ -39,7 +38,7 @@ my-Clock-In-Out-app/
 │   │       ├── employees.tsx
 │   │       ├── timecards.tsx
 │   │       ├── user-restaurant-settings.tsx
-│   │       ├── general-settings.tsx
+│   │       ├── general-settings.tsx   # Put Company Name Here
 │   ├── components/           # Reusable UI components (NavBar, Layout, Forms)
 │   ├── context/              # Auth and app-wide context
 │   ├── styles/               # Global and module styles

@@ -119,6 +119,7 @@ y-Clock-In-Out-app/
 │   │   ├── timecards.ts          # API: CRUD for TimeCards
 │   │   ├── user-retaurant-settings.ts      
 │   │   ├── genaral-settings.ts
+│   │   └── general-settings.ts
 │   ├── controllers/          # Business logic
 │   ├── middleware/           # Auth middleware, error handling
 │   └── utils/                # Helper functions, validation, etc.
@@ -139,7 +140,7 @@ y-Clock-In-Out-app/
 │   │       ├── employees.tsx # Employee Management
 │   │       ├── timecards.tsx # Time Cards
 │   │       ├── user-restaurant-settings.tsx # User Restaurant Access
-│   │       ├── general-settings.tsx # General Settings
+│   │       └── general-settings.tsx # General Settings: Company Settings
 │   ├── components/           # Reusable UI components
 │   │   ├── auth/            # Authentication components
 │   │   ├── layout/          # Layout components
