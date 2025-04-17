@@ -70,54 +70,6 @@ router.get('/', authMiddleware, async (req: Request, res: Response) => {
   }
 });
 
-// Create a new user restaurant access record
-router.post('/', authMiddleware, async (req: Request, res: Response) => {
-  try {
-    const authReq = req as AuthReq;
-    if (!authReq.user) {
-      return res.status(401).json({ error: 'User not authenticated' });
-    }
-
-    const { user_id, restaurant_id, ...permissions } = req.body;
-
-    // Validate required fields
-    if (!user_id || !restaurant_id) {
-      return res.status(400).json({ error: 'User ID and Restaurant ID are required' });
-    }
-
-    // Create the access record using Prisma ORM
-    const newAccess = await prisma.user_restaurant_access.create({
-      data: {
-        user_id: BigInt(user_id),
-        restaurant_id: parseInt(restaurant_id),
-        ...permissions
-      },
-      include: {
-        user: {
-          select: {
-            user_email: true
-          }
-        },
-        restaurant: {
-          select: {
-            restaurant_name: true
-          }
-        }
-      }
-    });
-
-    res.status(201).json(serializeAccessRecord(newAccess));
-  } catch (error) {
-    console.error('Error creating user restaurant access:', error);
-    if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (error.code === 'P2002') {
-        return res.status(400).json({ error: 'Access record already exists for this user and restaurant' });
-      }
-    }
-    res.status(500).json({ error: 'Internal server error' });
-  }
-});
-
 // Update a user restaurant access record
 router.put('/:id', authMiddleware, async (req: Request, res: Response) => {
   try {
@@ -129,7 +81,14 @@ router.put('/:id', authMiddleware, async (req: Request, res: Response) => {
     const { id } = req.params;
     const { ...permissions } = req.body;
 
-    // Update the access record using Prisma ORM
+    const existingAccess = await prisma.user_restaurant_access.findUnique({
+      where: { access_id: parseInt(id) }
+    });
+
+    if (!existingAccess) {
+      return res.status(404).json({ error: 'Access record not found' });
+    }
+
     const updatedAccess = await prisma.user_restaurant_access.update({
       where: { access_id: parseInt(id) },
       data: permissions,
@@ -147,13 +106,11 @@ router.put('/:id', authMiddleware, async (req: Request, res: Response) => {
       }
     });
 
-    res.json(serializeAccessRecord(updatedAccess));
+    const serializedResponse = serializeAccessRecord(updatedAccess);
+    res.json(serializedResponse);
   } catch (error) {
-    console.error('Error updating user restaurant access:', error);
-    if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (error.code === 'P2025') {
-        return res.status(404).json({ error: 'Access record not found' });
-      }
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+      return res.status(404).json({ error: 'Access record not found' });
     }
     res.status(500).json({ error: 'Internal server error' });
   }
@@ -169,18 +126,72 @@ router.delete('/:id', authMiddleware, async (req: Request, res: Response) => {
 
     const { id } = req.params;
 
-    // Delete the access record using Prisma ORM
+    const existingAccess = await prisma.user_restaurant_access.findUnique({
+      where: { access_id: parseInt(id) }
+    });
+
+    if (!existingAccess) {
+      return res.status(404).json({ error: 'Access record not found' });
+    }
+
     await prisma.user_restaurant_access.delete({
       where: { access_id: parseInt(id) }
     });
 
-    res.status(204).send();
+    res.status(204).end();
   } catch (error) {
-    console.error('Error deleting user restaurant access:', error);
-    if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (error.code === 'P2025') {
-        return res.status(404).json({ error: 'Access record not found' });
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+      return res.status(404).json({ error: 'Access record not found' });
+    }
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Create a new user restaurant access record
+router.post('/', authMiddleware, async (req: Request, res: Response) => {
+  try {
+    const authReq = req as AuthReq;
+    if (!authReq.user) {
+      return res.status(401).json({ error: 'User not authenticated' });
+    }
+
+    const { user_id, restaurant_id } = req.body;
+
+    if (!user_id || !restaurant_id) {
+      return res.status(400).json({ error: 'User ID and Restaurant ID are required' });
+    }
+
+    const newAccess = await prisma.user_restaurant_access.create({
+      data: {
+        user_id: BigInt(user_id),
+        restaurant_id: parseInt(restaurant_id),
+        can_edit_users: true,
+        can_edit_labor: true,
+        can_edit_settings: true,
+        can_edit_skills: true,
+        can_edit_termination_reasons: true,
+        can_edit_time_cards: true,
+        can_edit_employees: true
+      },
+      include: {
+        user: {
+          select: {
+            user_email: true
+          }
+        },
+        restaurant: {
+          select: {
+            restaurant_name: true
+          }
+        }
       }
+    });
+
+    const serializedResponse = serializeAccessRecord(newAccess);
+    res.status(201).json(serializedResponse);
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      return res.status(400).json({ error: 'Access record already exists' });
     }
     res.status(500).json({ error: 'Internal server error' });
   }

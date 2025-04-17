@@ -263,7 +263,7 @@ model employees {
   first_name         String
   last_name          String
   nickname           String
-  access_code        String?   @unique
+  access_code        String?   @unique @db.VarChar(4) @pattern("^[0-9]{4}$")
   id1                String    @default("")
   id2                String    @default("")
   address            String    @default("")
