@@ -1,7 +1,7 @@
 import express, { Request, Response } from 'express';
 import prisma from '../lib/prisma';
 import { authenticateToken as authMiddleware, AuthenticatedRequest as AuthReq } from '../middleware/auth';
-import { Prisma } from '@prisma/client';
+import { Prisma, skill_level } from '@prisma/client';
 
 const router = express.Router();
 
@@ -19,18 +19,18 @@ router.get('/:restaurantId', authMiddleware, async (req: Request, res: Response)
     // Get user details and check if super admin
     const currentUser = await prisma.users.findUnique({
       where: { id: userId },
-      include: {
-        company: {
-          select: { company_id: true }
-        }
+      select: {
+        id: true,
+        company_id: true,
+        is_super_admin: true
       }
     });
 
-    if (!currentUser?.company?.company_id) {
+    if (!currentUser?.company_id) {
       return res.status(404).json({ error: 'User not found or not associated with a company' });
     }
 
-    const companyId = currentUser.company.company_id;
+    const companyId = currentUser.company_id;
     const isSuperAdmin = currentUser.is_super_admin;
 
     // Verify restaurant belongs to user's company
@@ -97,18 +97,18 @@ router.post('/', authMiddleware, async (req: Request, res: Response) => {
     // Get user details
     const currentUser = await prisma.users.findUnique({
       where: { id: userId },
-      include: {
-        company: {
-          select: { company_id: true }
-        }
+      select: {
+        id: true,
+        company_id: true,
+        is_super_admin: true
       }
     });
 
-    if (!currentUser?.company?.company_id) {
+    if (!currentUser?.company_id) {
       return res.status(404).json({ error: 'User not found or not associated with a company' });
     }
 
-    const companyId = currentUser.company.company_id;
+    const companyId = currentUser.company_id;
     const isSuperAdmin = currentUser.is_super_admin;
 
     // Verify restaurant belongs to user's company
@@ -160,7 +160,27 @@ router.post('/', authMiddleware, async (req: Request, res: Response) => {
     const newEmployee = await prisma.employees.create({
       data: {
         restaurant_id: parseInt(restaurant_id),
-        ...employeeData
+        ...employeeData,
+        level1: skill_level.LEVEL_0,
+        level2: skill_level.LEVEL_0,
+        level3: skill_level.LEVEL_0,
+        level4: skill_level.LEVEL_0,
+        level5: skill_level.LEVEL_0,
+        level6: skill_level.LEVEL_0,
+        level7: skill_level.LEVEL_0,
+        level8: skill_level.LEVEL_0,
+        level9: skill_level.LEVEL_0,
+        level10: skill_level.LEVEL_0,
+        level11: skill_level.LEVEL_0,
+        level12: skill_level.LEVEL_0,
+        level13: skill_level.LEVEL_0,
+        level14: skill_level.LEVEL_0,
+        level15: skill_level.LEVEL_0,
+        level16: skill_level.LEVEL_0,
+        level17: skill_level.LEVEL_0,
+        level18: skill_level.LEVEL_0,
+        level19: skill_level.LEVEL_0,
+        level20: skill_level.LEVEL_0
       }
     });
 
@@ -192,24 +212,23 @@ router.put('/:restaurantId', authMiddleware, async (req: Request, res: Response)
     }
 
     const { restaurantId } = req.params;
-    const { employee_id, ...employeeData } = req.body;
     const userId = BigInt(authReq.user.userId);
 
     // Get user details
     const currentUser = await prisma.users.findUnique({
       where: { id: userId },
-      include: {
-        company: {
-          select: { company_id: true }
-        }
+      select: {
+        id: true,
+        company_id: true,
+        is_super_admin: true
       }
     });
 
-    if (!currentUser?.company?.company_id) {
+    if (!currentUser?.company_id) {
       return res.status(404).json({ error: 'User not found or not associated with a company' });
     }
 
-    const companyId = currentUser.company.company_id;
+    const companyId = currentUser.company_id;
     const isSuperAdmin = currentUser.is_super_admin;
 
     // Verify restaurant belongs to user's company
@@ -242,7 +261,6 @@ router.put('/:restaurantId', authMiddleware, async (req: Request, res: Response)
     // Get the employee to verify it exists and belongs to this restaurant
     const existingEmployee = await prisma.employees.findFirst({
       where: {
-        employee_id: parseInt(employee_id),
         restaurant_id: parseInt(restaurantId)
       }
     });
@@ -252,13 +270,13 @@ router.put('/:restaurantId', authMiddleware, async (req: Request, res: Response)
     }
 
     // If access_code is provided, check if it's unique for this restaurant
-    if (employeeData.access_code) {
+    if (req.body.access_code) {
       const existingEmployee = await prisma.employees.findFirst({
         where: {
           restaurant_id: parseInt(restaurantId),
-          access_code: employeeData.access_code,
+          access_code: req.body.access_code,
           NOT: {
-            employee_id: parseInt(employee_id)
+            employee_id: parseInt(req.body.employee_id)
           }
         }
       });
@@ -268,11 +286,57 @@ router.put('/:restaurantId', authMiddleware, async (req: Request, res: Response)
       }
     }
 
+    // Log the incoming data
+    console.log('Incoming update data:', req.body);
+    
+    // Extract employee_id and skill levels from the request body
+    const { 
+      employee_id, 
+      level1, level2, level3, level4, level5,
+      level6, level7, level8, level9, level10,
+      level11, level12, level13, level14, level15,
+      level16, level17, level18, level19, level20,
+      ...otherData 
+    } = req.body;
+
+    // Create the update data
+    const updateData = {
+      ...otherData,
+      // Convert skill levels to proper enum values
+      level1: convertToSkillLevel(level1),
+      level2: convertToSkillLevel(level2),
+      level3: convertToSkillLevel(level3),
+      level4: convertToSkillLevel(level4),
+      level5: convertToSkillLevel(level5),
+      level6: convertToSkillLevel(level6),
+      level7: convertToSkillLevel(level7),
+      level8: convertToSkillLevel(level8),
+      level9: convertToSkillLevel(level9),
+      level10: convertToSkillLevel(level10),
+      level11: convertToSkillLevel(level11),
+      level12: convertToSkillLevel(level12),
+      level13: convertToSkillLevel(level13),
+      level14: convertToSkillLevel(level14),
+      level15: convertToSkillLevel(level15),
+      level16: convertToSkillLevel(level16),
+      level17: convertToSkillLevel(level17),
+      level18: convertToSkillLevel(level18),
+      level19: convertToSkillLevel(level19),
+      level20: convertToSkillLevel(level20),
+    };
+    
+    console.log('Update data being sent to database:', updateData);
+
     // Update the employee
     const updatedEmployee = await prisma.employees.update({
-      where: { employee_id: parseInt(employee_id) },
-      data: employeeData
+      where: { 
+        employee_id: parseInt(employee_id)
+      },
+      data: updateData
     });
+
+    // Log the response before sending
+    console.log('Database response:', updatedEmployee);
 
     // Convert BigInt to string for JSON serialization
     const serializedEmployee = {
@@ -292,5 +356,45 @@ router.put('/:restaurantId', authMiddleware, async (req: Request, res: Response)
     res.status(500).json({ error: 'Internal server error' });
   }
 });
+
+// Update the convertToSkillLevel function
+const convertToSkillLevel = (level: string): skill_level => {
+  console.log('Converting skill level:', level); // Add logging
+
+  // Handle "LEVEL_X" format
+  if (level?.startsWith('LEVEL_')) {
+    return level as skill_level;
+  }
+
+  // Create a mapping object
+  const skillLevelMap: { [key: string]: skill_level } = {
+    'Zero': 'LEVEL_0' as skill_level,
+    'One': 'LEVEL_1' as skill_level,
+    'Two': 'LEVEL_2' as skill_level,
+    'Three': 'LEVEL_3' as skill_level,
+    'Four': 'LEVEL_4' as skill_level,
+    'Five': 'LEVEL_5' as skill_level,
+    'Six': 'LEVEL_6' as skill_level,
+    'Seven': 'LEVEL_7' as skill_level,
+    'Eight': 'LEVEL_8' as skill_level,
+    'Nine': 'LEVEL_9' as skill_level,
+    'Ten': 'LEVEL_10' as skill_level,
+    '0': 'LEVEL_0' as skill_level,
+    '1': 'LEVEL_1' as skill_level,
+    '2': 'LEVEL_2' as skill_level,
+    '3': 'LEVEL_3' as skill_level,
+    '4': 'LEVEL_4' as skill_level,
+    '5': 'LEVEL_5' as skill_level,
+    '6': 'LEVEL_6' as skill_level,
+    '7': 'LEVEL_7' as skill_level,
+    '8': 'LEVEL_8' as skill_level,
+    '9': 'LEVEL_9' as skill_level,
+    '10': 'LEVEL_10' as skill_level,
+  };
+
+  const result = skillLevelMap[level] || 'LEVEL_0' as skill_level;
+  console.log('Converted to:', result); // Add logging
+  return result;
+};
 
 export default router; 

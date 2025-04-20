@@ -15,26 +15,20 @@ router.get('/', authMiddleware, async (req: Request, res: Response) => {
 
     const userId = BigInt(authReq.user.userId);
 
-    // First get the company_id of the current user using Prisma ORM
-    const currentUser = await prisma.users.findUnique({
+    // Get user's company_id
+    const user = await prisma.users.findUnique({
       where: { id: userId },
-      include: {
-        company: {
-          select: { company_id: true }
-        }
-      }
+      select: { company_id: true }
     });
 
-    if (!currentUser?.company?.company_id) {
+    if (!user?.company_id) {
       return res.status(404).json({ error: 'User not found or not associated with a company' });
     }
 
-    const companyId = currentUser.company.company_id;
-
-    // Get all restaurants from the same company using Prisma ORM
+    // Get all restaurants from the same company
     const restaurants = await prisma.restaurants.findMany({
       where: {
-        company_id: companyId
+        company_id: user.company_id
       },
       select: {
         restaurant_id: true,
@@ -63,27 +57,21 @@ router.get('/:id', authMiddleware, async (req: Request, res: Response) => {
     const userId = BigInt(authReq.user.userId);
     const restaurantId = parseInt(req.params.id, 10);
 
-    // First get the company_id of the current user using Prisma ORM
-    const currentUser = await prisma.users.findUnique({
+    // Get user's company_id
+    const user = await prisma.users.findUnique({
       where: { id: userId },
-      include: {
-        company: {
-          select: { company_id: true }
-        }
-      }
+      select: { company_id: true }
     });
 
-    if (!currentUser?.company?.company_id) {
+    if (!user?.company_id) {
       return res.status(404).json({ error: 'User not found or not associated with a company' });
     }
 
-    const companyId = currentUser.company.company_id;
-
-    // Get the restaurant and verify it belongs to the user's company using Prisma ORM
+    // Get the restaurant and verify it belongs to the user's company
     const restaurant = await prisma.restaurants.findFirst({
       where: {
         restaurant_id: restaurantId,
-        company_id: companyId
+        company_id: user.company_id
       },
       select: {
         restaurant_id: true,
@@ -119,27 +107,21 @@ router.post('/', authMiddleware, async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Restaurant name is required' });
     }
 
-    // First get the company_id of the current user using Prisma ORM
-    const currentUser = await prisma.users.findUnique({
+    // Get user's company_id
+    const user = await prisma.users.findUnique({
       where: { id: userId },
-      include: {
-        company: {
-          select: { company_id: true }
-        }
-      }
+      select: { company_id: true }
     });
 
-    if (!currentUser?.company?.company_id) {
+    if (!user?.company_id) {
       return res.status(404).json({ error: 'User not found or not associated with a company' });
     }
 
-    const companyId = currentUser.company.company_id;
-
-    // Create new restaurant using Prisma ORM
+    // Create new restaurant
     const newRestaurant = await prisma.restaurants.create({
       data: {
         restaurant_name,
-        company_id: companyId
+        company_id: user.company_id
       },
       select: {
         restaurant_id: true,
@@ -172,27 +154,21 @@ router.delete('/:id', authMiddleware, async (req: Request, res: Response) => {
     const userId = BigInt(authReq.user.userId);
     const restaurantId = parseInt(req.params.id, 10);
 
-    // First get the company_id of the current user using Prisma ORM
-    const currentUser = await prisma.users.findUnique({
+    // Get user's company_id
+    const user = await prisma.users.findUnique({
       where: { id: userId },
-      include: {
-        company: {
-          select: { company_id: true }
-        }
-      }
+      select: { company_id: true }
     });
 
-    if (!currentUser?.company?.company_id) {
+    if (!user?.company_id) {
       return res.status(404).json({ error: 'User not found or not associated with a company' });
     }
 
-    const companyId = currentUser.company.company_id;
-
-    // Delete the restaurant only if it belongs to the user's company using Prisma ORM
+    // Delete the restaurant only if it belongs to the user's company
     const deletedRestaurant = await prisma.restaurants.deleteMany({
       where: {
         restaurant_id: restaurantId,
-        company_id: companyId
+        company_id: user.company_id
       }
     });
 
@@ -223,27 +199,21 @@ router.put('/:id', authMiddleware, async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Restaurant name is required' });
     }
 
-    // First get the company_id of the current user using Prisma ORM
-    const currentUser = await prisma.users.findUnique({
+    // Get user's company_id
+    const user = await prisma.users.findUnique({
       where: { id: userId },
-      include: {
-        company: {
-          select: { company_id: true }
-        }
-      }
+      select: { company_id: true }
     });
 
-    if (!currentUser?.company?.company_id) {
+    if (!user?.company_id) {
       return res.status(404).json({ error: 'User not found or not associated with a company' });
     }
 
-    const companyId = currentUser.company.company_id;
-
-    // Update the restaurant only if it belongs to the user's company using Prisma ORM
+    // Update the restaurant only if it belongs to the user's company
     const updatedRestaurant = await prisma.restaurants.updateMany({
       where: {
         restaurant_id: restaurantId,
-        company_id: companyId
+        company_id: user.company_id
       },
       data: {
         restaurant_name,

@@ -26,33 +26,33 @@ router.get('/', authMiddleware, async (req: Request, res: Response) => {
     // Get the company_id of the current user using Prisma ORM
     const currentUser = await prisma.users.findUnique({
       where: { id: userId },
-      include: {
-        company: {
-          select: { company_id: true }
-        }
+      select: {
+        id: true,
+        company_id: true,
+        is_super_admin: true
       }
     });
 
-    if (!currentUser?.company?.company_id) {
+    if (!currentUser?.company_id) {
       return res.status(404).json({ error: 'User not found or not associated with a company' });
     }
 
-    const companyId = currentUser.company.company_id;
+    const companyId = currentUser.company_id;
 
     // Get all user restaurant access records for the company using Prisma ORM
     const accessList = await prisma.user_restaurant_access.findMany({
       where: {
-        restaurant: {
+        restaurants: {
           company_id: companyId
         }
       },
       include: {
-        user: {
+        users: {
           select: {
             user_email: true
           }
         },
-        restaurant: {
+        restaurants: {
           select: {
             restaurant_name: true
           }
@@ -93,12 +93,12 @@ router.put('/:id', authMiddleware, async (req: Request, res: Response) => {
       where: { access_id: parseInt(id) },
       data: permissions,
       include: {
-        user: {
+        users: {
           select: {
             user_email: true
           }
         },
-        restaurant: {
+        restaurants: {
           select: {
             restaurant_name: true
           }
@@ -174,12 +174,12 @@ router.post('/', authMiddleware, async (req: Request, res: Response) => {
         can_edit_employees: true
       },
       include: {
-        user: {
+        users: {
           select: {
             user_email: true
           }
         },
-        restaurant: {
+        restaurants: {
           select: {
             restaurant_name: true
           }

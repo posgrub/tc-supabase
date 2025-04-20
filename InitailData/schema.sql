@@ -275,78 +275,143 @@ CREATE TABLE employees (
 -- 2.9 TimeCards: Stores clock-in and clock-out records
 CREATE TABLE time_cards (
     time_card_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+
     restaurant_id INT NOT NULL REFERENCES restaurants(restaurant_id),
+    -- Links to the restaurant this shift belongs to
+    -- Used to look up restaurant_settings (payroll type, overtime thresholds)
+
     owner_id INT REFERENCES employees(employee_id),
-    jobs_id INT REFERENCES jobs(jobs_id),
-    pay_rate NUMERIC(10, 2),                 -- Pay Rate in Jobs
-    deleted BOOLEAN DEFAULT FALSE,            -- False Is Recorded Deleted
-    delete_count INT,                         -- For Later Use
-    time_in TIMESTAMP,                         -- mm/dd/yyyy hh:nn Date and Time of Clock In
-    time_out TIMESTAMP,                        -- mm/dd/yyyy hh:nn Date and Time of Clock Out
-    break1_time_in TIME,                      -- hh:nn Time employee went on their first break.
-    break1_time_out TIME,                     -- hh:nn Time employee returned from their second break
-    break2_time_in TIME,                      -- hh:nn Time employee went on their second break.
-    break2_time_out TIME,                     -- hh:nn Time employee returned from their second break
-    schedule_id INT,                          -- Record number of schedule record (future).
+    -- The employee who worked this shift
+    -- Needed to get pay_rate1..6 and job1..6 for calculations
+
+    jobs_id INT REFERENCES jobs(jobs_id), --the job assigned during creation of timecard
+    -- The job the employee performed during this shift
+    -- Used to pull overtime multipliers (daily/weekly/double)
+
+    pay_rate NUMERIC(10, 2), -- Pay Rate in Jobs assined to timecard
+    -- Pay rate at the time of the shift
+    -- Pulled from the correct employees.pay_rate1 through 6 depending on job used at the time of Shift (clockin)
+
+    deleted BOOLEAN DEFAULT FALSE,
+    -- If true, this timecard is marked as deleted (soft delete)
+
+    delete_count INT,
+    -- Optional field to track how many times a card has been deleted/restored
+
+    time_in TIMESTAMP,  -- Can Be edited in the Time Cards Page, Also Start of Shift if done by clockin
+                        -- mm/dd/yyyy hh:nn Date and Time of Clock In
+   
+    time_out TIMESTAMP, -- Can Be edited in the Time Cards Page, Also End of Shift if done by clockout
+                        -- mm/dd/yyyy hh:nn Date and Time of Clock Out
+
+    break1_time_in TIME,  -- Its Created by PunchIn and PunchOut Page only
+                          -- hh:nn Time employee went on their first break.
+    
+    break1_time_out TIME, -- Its Created by Punchin and PunchOut Page only
+                          -- hh:nn Time employee returned from their first break
+    
+    break2_time_in TIME,  -- Its Created by PunchIn and PunchOut Page only After their first breaktime1 in and out and 
+                          -- hh:nn Time employee went on their second break.
+   
+    break2_time_out TIME, -- Its Created by PunchOut and PunchOut Page only coming back after there second break
+                          -- hh:nn Time employee returned from their second break
+                         
+
+    schedule_id INT,
+    -- Optional future feature: ID of associated schedule
+
     automatic_clock_out BOOLEAN DEFAULT FALSE, -- "FALSE" if time card was clocked out automatically at close day.
-    added BOOLEAN DEFAULT FALSE,              --"TRUE" if the time record has been added
-    edited BOOLEAN DEFAULT FALSE,             --"TRUE" if the time record has been edited.
-    regular_time NUMERIC(10, 2),              -- Total Regular Time
-    break_time NUMERIC(10, 2),                -- Total Break Time
+    -- True if the system auto-clocked the employee out restaurant_settings.automatic_clock_out (23:59 )  so the date start on will be 00:00 which is midnight
+    -- So start of day is 00:00 and end is 23:59
 
-    -- DailyOvertime = Jobs(OvertimeDaily:RAte) x Employees(PayrateAssigned:Money Per Hour)
-    -- if went over the RestSettings(OvertimeDailyHours)
-    daily_overtime NUMERIC(10, 2),            -- Daily Overtime Hours
+    added BOOLEAN DEFAULT FALSE,  --"TRUE" if the time record has been added
+    edited BOOLEAN DEFAULT FALSE, --"TRUE" if the time record has been edited.
+    -- Flags used to track manual inserts or edits
 
-    -- WeeklyOvertime = Jobs(OvertimeWeekly:Rate) x Employees(PayrateAssigned:Money Per Hour)
-    -- if went over the RestSettings(OvertimeWeeklyHours:Hours)
-    -- for example if they worked over the Over 40 hours for that week
-    -- its the overtime rate * hours
-    weekly_overtime NUMERIC(10, 2),           -- Weekly Overtime Hours
+    regular_time NUMERIC(10, 2), -- Total Regular Time
+    -- Total hours worked under overtime thresholds (e.g. first 40 hrs/week) Calculated By the week is set by continuous_start_date calulated to 7 days period to know
+    -- where the 40 hour week starts
+    -- The week is set from start of restaurant_settings.continuous_start_date for example if the date
+    -- is set from 01/01/2006 then start date of the lenght which is restaurant_settings.continuous_length  would be monday to sunday and so the 40 hour week
+    -- would be between that week. 
 
-    -- OvertimeDoubleHours = Jobs(OvertimeDouble:Rate) x Employees(PayrateAssigned:Money Per Hour)
-    -- if went over the RestSettings(OvertimeDoubleHours:Hours)
-    -- for example if they worked double shifts and the hours what set at 6 hours
-    -- it and the first shift was 7 hours the double rate would kick in
-    double_overtime NUMERIC(10, 2),           -- Double Overtime Hours
+    break_time NUMERIC(10, 2),  -- Total Break Time
+    -- Total unpaid break time in hours 
 
-    total_time NUMERIC(10, 2),                -- Total Hours of Time card
-    daily_ot_rate NUMERIC(10, 2),             -- Jobs(OvertimeDaily:RAte) at time of completed time card
-    weekly_ot_rate NUMERIC(10, 2),            -- Jobs(OvertimeWeekly:Rate) at time of completed time card
-    double_ot_rate NUMERIC(10, 2),            -- Jobs(OvertimeDouble:Rate) at time of completed time card
-    cost NUMERIC(10, 2),                      -- total cost in money for the timecard
-    overhead NUMERIC(10, 2),                  -- Future ??
-    total_cost NUMERIC(10, 2),                -- Overhead + Cost
-    regular_pay NUMERIC(10, 2),               -- Pay at regular rate.
-    daily_ot_pay NUMERIC(10, 2),             -- Pay at Daily OverTime rate
-    weekly_ot_pay NUMERIC(10, 2),            -- Pay at weekly OverTime rate.
-    double_ot_pay NUMERIC(10, 2),            -- Pay at Double OverTime rate.
-    break1_new_time_in TIMESTAMP,            -- mm/dd/yyyy hh:nn
-    break1_new_time_out TIMESTAMP,           -- mm/dd/yyyy hh:nn
-    break2_new_time_in TIMESTAMP,            -- mm/dd/yyyy hh:nn
-    break2_new_time_out TIMESTAMP,           -- mm/dd/yyyy hh:nn
-    sixth_day_overtime NUMERIC(10, 2),       -- hours worked after 5 days in any pay 7 day pay period
-    seventh_day_overtime NUMERIC(10, 2),     -- hours worked after 6 days in any pay 7 day pay period
-    sixth_day_ot_rate NUMERIC(10, 2),         -- RestaurantSettings:(Overtime6thDayRate:Rate)
-    seventh_day_ot_rate NUMERIC(10, 2),       -- RestaurantSettings:(Overtime7thDayRate:Rate)
+    daily_overtime NUMERIC(10, 2),
+    -- Hours worked over daily overtime limit (if > 0)
+    -- Uses restaurant_settings.overtime_daily_hours
+    -- (equals over the hours of that day calculated by restaurant_settings.overtime_daily_hours)
 
-    sixth_day_ot_pay NUMERIC(10, 2),          -- RestaurantSettings:(Overtime6thDayRate:Rate)
-                                             -- x  hours over 6th x Payrate
+    weekly_overtime NUMERIC(10, 2),
+    -- Hours worked over weekly threshold (usually 40) 
+    -- Computed using restaurant_settings.continuous_start_date & length
+    -- (equals over the hours of that week calculated by restaurant_settings.overtime_weekly_hours)
 
-    seventh_day_ot_pay NUMERIC(10, 2),        -- RestaurantSettings:(Overtime7thDayRate:Rate)
-                                             -- x  hours over 7th x Payrate
+    double_overtime NUMERIC(10, 2),
+    -- Hours worked over daily double threshold (e.g. 12 hours)
+    -- Configured via restaurant_settings.overtime_double_hours
+    -- (equals over the hours of that week calculated by restaurant_overtime_weekly_hours)
 
-    -- Adjustments
-    -- User-defined fields that allow the user to record information associated with the Time Card.
-    -- They also appear on the Payroll Report.
-    -- The names of these fields are defined in RestaurantSettinsgs Adjustments.
-    adjustment1 NUMERIC(10, 2),
-    adjustment2 NUMERIC(10, 2),
-    adjustment3 NUMERIC(10, 2),
-    adjustment4 NUMERIC(10, 2)
-    , created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-    , updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    total_time NUMERIC(10, 2),
+    -- Total hours worked: time_out - time_in - breaks
+
+    daily_ot_rate NUMERIC(10, 2),  -- jobs.overtime_daily  (Daily Overtime Rate)
+    weekly_ot_rate NUMERIC(10, 2), -- jobs.overtime_weekly (Weekly Overtime Rate)
+    double_ot_rate NUMERIC(10, 2), -- jobs.overtime_double  (Double Overtime Rate)
+    -- These are the rates from jobs.overtime_XXX 
+
+    cost NUMERIC(10, 2),
+    -- Total pay before overhead: regular_time + OT + double (The Cost of the time card labor)
+
+    overhead NUMERIC(10, 2),
+    -- Overhead percentage or flat cost added (optional, often 0) (The overhead cost of the time card labor.)
+
+    total_cost NUMERIC(10, 2),
+    -- cost + overhead (total burdened cost to employer) (The total cost of the time card labor including overhead.)
+
+    regular_pay NUMERIC(10, 2),
+    -- time_cards.regular_time * employees.pay_rate(employees.pay_rate1 through 6 depending on job used at the time of Shift) which i.e (Pay at regular rate.)
+
+    daily_ot_pay NUMERIC(10, 2), -- if hours worked over the restaurant_settings.overtime_daily_hours
+    -- -- time_cards.daily_overtime * time_cards.daily_ot_rate * employees.pay_rate (employees.pay_rate1 through 6 depending on job used at the time of Shift) which i.e (Pay at daily OT rate.)
+    -- 
+
+    weekly_ot_pay NUMERIC(10, 2), -- if hours worked over the restaurant_settings.overtime_weekly_hours
+    -- time_cards.weekly_overtime *  time_cards.weekly_ot_rate * employees.pay_rate (employees.pay_rate1 through 6 depending on job used at the time of Shift) which i.e (Pay at weekly OT rate.)
+
+    double_ot_pay NUMERIC(10, 2), -- if hours worked over the restaurant_settings.overtime_double_hours
+    -- time_cards.double_overtime * timecards.double_ot_rate * * employees.pay_rate (employees.pay_rate1 through 6 depending on job used at the time of Shift) which i.e (Pay at Double OT rate.)
+
+    break1_new_time_in TIMESTAMP, -- if  edited in the Time Cards Page Only
+    break1_new_time_out TIMESTAMP, -- if  edited in the Time Cards Page Only
+    break2_new_time_in TIMESTAMP, -- if  edited in the Time Cards Page Only
+    break2_new_time_out TIMESTAMP, -- if  edited in the Time Cards Page Only
+    -- Manual override fields for break tracking
+
+    sixth_day_overtime NUMERIC(10, 2),
+    seventh_day_overtime NUMERIC(10, 2),
+    -- Tracks if employee worked 6 or 7 days in a payroll period in hours
+
+    sixth_day_ot_rate NUMERIC(10, 2),
+    seventh_day_ot_rate NUMERIC(10, 2),
+    -- Configured in restaurant_settings.overtime_6th_day_rate (optional premium OT rates)
+    -- Configured in restaurant_settings.overtime_7th_day_rate (optional premium OT rates)
+
+    sixth_day_ot_pay NUMERIC(10, 2),
+    seventh_day_ot_pay NUMERIC(10, 2),
+    -- sixth/seventh day hours × respective rates
+
+    adjustment1 NUMERIC(10, 2), -- if  edited in the Time Cards Page
+    adjustment2 NUMERIC(10, 2), -- if  edited in the Time Cards Page
+    adjustment3 NUMERIC(10, 2), -- if  edited in the Time Cards Page
+    adjustment4 NUMERIC(10, 2), -- if  edited in the Time Cards Page
+    -- Optional pay adjustments (manual, defined per restaurant)
+
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
 
 -- ========================================================================
 -- 3. FUNCTION & TRIGGER FOR DEFAULT DATA POPULATION

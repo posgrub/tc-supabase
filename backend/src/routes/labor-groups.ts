@@ -19,18 +19,18 @@ router.get('/:restaurantId', authMiddleware, async (req: Request, res: Response)
     // Get user details and check if super admin
     const currentUser = await prisma.users.findUnique({
       where: { id: userId },
-      include: {
-        company: {
-          select: { company_id: true }
-        }
+      select: {
+        id: true,
+        company_id: true,
+        is_super_admin: true
       }
     });
 
-    if (!currentUser?.company?.company_id) {
+    if (!currentUser?.company_id) {
       return res.status(404).json({ error: 'User not found or not associated with a company' });
     }
 
-    const companyId = currentUser.company.company_id;
+    const companyId = currentUser.company_id;
     const isSuperAdmin = currentUser.is_super_admin;
 
     // Verify restaurant belongs to user's company
@@ -97,18 +97,18 @@ router.post('/', authMiddleware, async (req: Request, res: Response) => {
     // Get user details
     const currentUser = await prisma.users.findUnique({
       where: { id: userId },
-      include: {
-        company: {
-          select: { company_id: true }
-        }
+      select: {
+        id: true,
+        company_id: true,
+        is_super_admin: true
       }
     });
 
-    if (!currentUser?.company?.company_id) {
+    if (!currentUser?.company_id) {
       return res.status(404).json({ error: 'User not found or not associated with a company' });
     }
 
-    const companyId = currentUser.company.company_id;
+    const companyId = currentUser.company_id;
     const isSuperAdmin = currentUser.is_super_admin;
 
     // Verify restaurant belongs to user's company
@@ -180,18 +180,18 @@ router.put('/:restaurantId', authMiddleware, async (req: Request, res: Response)
     // Get user details
     const currentUser = await prisma.users.findUnique({
       where: { id: userId },
-      include: {
-        company: {
-          select: { company_id: true }
-        }
+      select: {
+        id: true,
+        company_id: true,
+        is_super_admin: true
       }
     });
 
-    if (!currentUser?.company?.company_id) {
+    if (!currentUser?.company_id) {
       return res.status(404).json({ error: 'User not found or not associated with a company' });
     }
 
-    const companyId = currentUser.company.company_id;
+    const companyId = currentUser.company_id;
     const isSuperAdmin = currentUser.is_super_admin;
 
     // Verify restaurant belongs to user's company

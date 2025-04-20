@@ -30,12 +30,11 @@ const registerHandler: RequestHandler<{}, any, RegisterRequest> = async (req, re
     console.log('Request body:', { user_email, address, phone });
 
     // Step 1: Check if user exists
-    console.log('Step 1: Checking for existing user...');
-    const existingUsers = await prisma.$queryRaw<Array<{ id: number }>>`
-      SELECT id FROM users WHERE user_email = ${user_email};
-    `;
+    const existingUser = await prisma.users.findUnique({
+      where: { user_email }
+    });
 
-    if (existingUsers.length > 0) {
+    if (existingUser) {
       return res.status(400).json({ error: 'User already exists' });
     }
 
@@ -46,51 +45,52 @@ const registerHandler: RequestHandler<{}, any, RegisterRequest> = async (req, re
     // Step 3: Create company
     console.log('Step 3: Creating company...');
     const companyName = `${user_email.split('@')[0]}'s Company`;
-    const companyResult = await prisma.$queryRaw<[{ company_id: number }]>`
-      INSERT INTO companies (company_name, created_at, updated_at)
-      VALUES (${companyName}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-      RETURNING company_id;
-    `;
-    const company_id = companyResult[0].company_id;
-    console.log('Company created with ID:', company_id);
+    const company = await prisma.companies.create({
+      data: {
+        company_name: companyName
+      }
+    });
+    console.log('Company created with ID:', company.company_id);
 
     // Step 4: Create user
     console.log('Step 4: Creating user...');
-    const userResult = await prisma.$queryRaw<[{ id: number, user_email: string, address: string, phone: string, is_super_admin: boolean, company_id: number }]>`
-      INSERT INTO users (
-        user_email, password_hash, company_id, address, state, zip_code,
-        phone, is_company_admin, is_super_admin, created_at, updated_at
-      )
-      VALUES (
-        ${user_email}, ${password_hash}, ${company_id}, ${address || ''}, '', '',
-        ${phone || ''}, true, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
-      )
-      RETURNING id, user_email, address, phone, is_super_admin, company_id;
-    `;
-    const user = userResult[0];
-    console.log('User created with ID:', user.id);
-
-    // Step 5: Create restaurant and get its ID
-    console.log('Step 5: Creating restaurant...');
-    const restaurantResult = await prisma.$queryRaw<[{ restaurant_id: number, restaurant_name: string }]>`
-      INSERT INTO restaurants (
-        company_id, restaurant_name, created_at, updated_at
-      )
-      VALUES (
-        ${company_id}, 'My Restaurant', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
-      )
-      RETURNING restaurant_id, restaurant_name;
-    `;
-    const restaurant = restaurantResult[0];
-    console.log('Restaurant created with ID:', restaurant.restaurant_id);
-
-    // Get user's restaurant access
-    const userAccess = await prisma.user_restaurant_access.findFirst({
-      where: { 
-        user_id: user.id,
-        restaurant_id: restaurant.restaurant_id
+    const user = await prisma.users.create({
+      data: {
+        user_email,
+        password_hash,
+        company_id: company.company_id,
+        address: address || '',
+        phone: phone || '',
+        is_company_admin: true,
+        is_super_admin: true
       },
       select: {
+        id: true,
+        user_email: true,
+        address: true,
+        phone: true,
+        is_super_admin: true,
+        company_id: true
+      }
+    });
+    console.log('User created with ID:', user.id);
+
+    // Step 5: Create restaurant
+    console.log('Step 5: Creating restaurant...');
+    const restaurant = await prisma.restaurants.create({
+      data: {
+        restaurant_name: 'My Restaurant',
+        company_id: company.company_id
+      }
+    });
+    console.log('Restaurant created with ID:', restaurant.restaurant_id);
+
+    // Step 6: Create user restaurant access
+    console.log('Step 6: Creating user restaurant access...');
+    const userAccess = await prisma.user_restaurant_access.create({
+      data: {
+        user_id: user.id,
+        restaurant_id: restaurant.restaurant_id,
         can_edit_users: true,
         can_edit_labor: true,
         can_edit_settings: true,
@@ -125,15 +125,7 @@ const registerHandler: RequestHandler<{}, any, RegisterRequest> = async (req, re
         restaurant_id: restaurant.restaurant_id,
         restaurant_name: restaurant.restaurant_name
       },
-      userAccess: userAccess ? {
-        can_edit_users: userAccess.can_edit_users,
-        can_edit_labor: userAccess.can_edit_labor,
-        can_edit_settings: userAccess.can_edit_settings,
-        can_edit_skills: userAccess.can_edit_skills,
-        can_edit_termination_reasons: userAccess.can_edit_termination_reasons,
-        can_edit_time_cards: userAccess.can_edit_time_cards,
-        can_edit_employees: userAccess.can_edit_employees
-      } : null
+      userAccess
     });
   } catch (error) {
     console.error('Registration error:', error);
@@ -148,8 +140,8 @@ const loginHandler: RequestHandler<{}, any, LoginRequest> = async (req, res, nex
     const { user_email, password } = req.body;
     console.log('Login attempt for user:', user_email);
 
-    // Find user using Prisma
-    const user = await prisma.users.findFirst({
+    // Find user
+    const user = await prisma.users.findUnique({
       where: { user_email },
       select: {
         id: true,
@@ -183,11 +175,13 @@ const loginHandler: RequestHandler<{}, any, LoginRequest> = async (req, res, nex
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
-    // Get user's restaurants with full details
-    console.log('Fetching restaurants for user ID:', user.id);
-    const userAccess = await prisma.user_restaurant_access.findMany({
+    // Get user's restaurant access
+    console.log('Fetching restaurant access for user ID:', user.id);
+    const userAccess = await prisma.user_restaurant_access.findFirst({
       where: { user_id: user.id },
       select: {
+        access_id: true,
+        user_id: true,
         restaurant_id: true,
         can_edit_users: true,
         can_edit_labor: true,
@@ -195,21 +189,21 @@ const loginHandler: RequestHandler<{}, any, LoginRequest> = async (req, res, nex
         can_edit_skills: true,
         can_edit_termination_reasons: true,
         can_edit_time_cards: true,
-        can_edit_employees: true,
-        restaurant: {
-          select: {
-            restaurant_id: true,
-            restaurant_name: true,
-            created_at: true,
-            updated_at: true
-          }
-        }
-      },
-      orderBy: { restaurant_id: 'asc' },
-      take: 1
+        can_edit_employees: true
+      }
     });
 
-    console.log('Found restaurants:', userAccess);
+    // If user has restaurant access, get the restaurant details
+    let restaurant = null;
+    if (userAccess?.restaurant_id) {
+      restaurant = await prisma.restaurants.findUnique({
+        where: { restaurant_id: userAccess.restaurant_id },
+        select: {
+          restaurant_id: true,
+          restaurant_name: true
+        }
+      });
+    }
 
     // Generate JWT token
     const token = jwt.sign(
@@ -231,18 +225,15 @@ const loginHandler: RequestHandler<{}, any, LoginRequest> = async (req, res, nex
         is_super_admin: user.is_super_admin,
         company_id: user.company_id
       },
-      restaurant: userAccess[0]?.restaurant ? {
-        restaurant_id: userAccess[0].restaurant.restaurant_id,
-        restaurant_name: userAccess[0].restaurant.restaurant_name
-      } : null,
-      userAccess: userAccess[0] ? {
-        can_edit_users: userAccess[0].can_edit_users,
-        can_edit_labor: userAccess[0].can_edit_labor,
-        can_edit_settings: userAccess[0].can_edit_settings,
-        can_edit_skills: userAccess[0].can_edit_skills,
-        can_edit_termination_reasons: userAccess[0].can_edit_termination_reasons,
-        can_edit_time_cards: userAccess[0].can_edit_time_cards,
-        can_edit_employees: userAccess[0].can_edit_employees
+      restaurant,
+      userAccess: userAccess ? {
+        can_edit_users: userAccess.can_edit_users,
+        can_edit_labor: userAccess.can_edit_labor,
+        can_edit_settings: userAccess.can_edit_settings,
+        can_edit_skills: userAccess.can_edit_skills,
+        can_edit_termination_reasons: userAccess.can_edit_termination_reasons,
+        can_edit_time_cards: userAccess.can_edit_time_cards,
+        can_edit_employees: userAccess.can_edit_employees
       } : null
     };
 

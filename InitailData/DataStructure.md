@@ -141,4 +141,11 @@
 - **Values**: Mon, Tue, Wed, Thu, Fri, Sat, Sun
 
 ### 5.7 Skill Levels
-- **Values**: 0-10 (numeric scale) 
+- **Values**: 0-10 (numeric scale)
+
+graph TD
+    A[Time Card Form] --> B[Calculate Hours]
+    B --> C[Calculate Breaks]
+    C --> D[Calculate Overtime]
+    D --> E[Calculate Pay]
+    E --> F[Save to Database] 
