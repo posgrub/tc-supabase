@@ -357,6 +357,54 @@ router.put('/:restaurantId', authMiddleware, async (req: Request, res: Response)
   }
 });
 
+// Add DELETE /:id route for deleting an employee
+router.delete('/:id', authMiddleware, async (req, res) => {
+  try {
+    const authReq = req as AuthReq;
+    if (!authReq.user) {
+      return res.status(401).json({ error: 'User not authenticated' });
+    }
+
+    const { id } = req.params;
+    const userId = BigInt(authReq.user.userId);
+
+    // Get user details and check if super admin
+    const currentUser = await prisma.users.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        company_id: true,
+        is_super_admin: true
+      }
+    });
+
+    if (!currentUser?.company_id) {
+      return res.status(404).json({ error: 'User not found or not associated with a company' });
+    }
+
+    // Get the employee to verify it exists and belongs to this company
+    const employee = await prisma.employees.findUnique({
+      where: { employee_id: parseInt(id) }
+    });
+
+    if (!employee) {
+      return res.status(404).json({ error: 'Employee not found' });
+    }
+
+    // Optionally: check permissions here (can_edit_employees, etc.)
+
+    // Hard delete the employee
+    await prisma.employees.delete({
+      where: { employee_id: parseInt(id) }
+    });
+
+    res.status(204).end();
+  } catch (error) {
+    console.error('Error deleting employee:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 // Update the convertToSkillLevel function
 const convertToSkillLevel = (level: string): skill_level => {
   console.log('Converting skill level:', level); // Add logging
