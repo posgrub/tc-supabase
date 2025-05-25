@@ -2,6 +2,7 @@ import express, { Request, Response, NextFunction, RequestHandler } from 'expres
 import prisma from '../lib/prisma';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import fs from 'fs';
 
 const router = express.Router();
 
@@ -206,14 +207,25 @@ const loginHandler: RequestHandler<{}, any, LoginRequest> = async (req, res, nex
     }
 
     // Generate JWT token
+    const isAdmin = user.is_super_admin || user.is_company_admin;
     const token = jwt.sign(
       { 
         userId: user.id.toString(),
         companyId: user.company_id?.toString() || null
       },
       process.env.JWT_SECRET || 'your-secret-key',
-      { expiresIn: '24h' }
+      { expiresIn: isAdmin ? '7d' : '24h' }
     );
+
+    // Save token to file for cron job if admin/super admin
+    if (isAdmin) {
+      try {
+        fs.writeFileSync('auto_token.txt', token, { encoding: 'utf8' });
+        console.log('Saved 7-day admin token to auto_token.txt');
+      } catch (err) {
+        console.error('Failed to write auto_token.txt:', err);
+      }
+    }
 
     const response = {
       token,

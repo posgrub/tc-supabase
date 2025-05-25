@@ -13,6 +13,7 @@ import terminationReasonsRouter from './routes/termination-reasons';
 import jobsRouter from './routes/jobs';
 import employeesRouter from './routes/employees';
 import timecardsRouter from './routes/timecards';
+import './autoClockoutScheduler';
 
 dotenv.config();
 

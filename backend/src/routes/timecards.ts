@@ -2,6 +2,7 @@ import express from 'express';
 import { PrismaClient } from '@prisma/client';
 import { authenticateToken } from '../middleware/auth';
 import { z } from 'zod';
+import { DateTime } from 'luxon';
 
 const router = express.Router();
 const prisma = new PrismaClient();
@@ -12,16 +13,20 @@ const timeCardSchema = z.object({
   owner_id: z.number(),
   jobs_id: z.number(),
   pay_rate: z.number(),
-  time_in: z.string().min(1, "Time in is required"),
-  time_out: z.string().or(z.null()),
-  break1_time_in: z.string().nullable(),
-  break1_time_out: z.string().nullable(),
-  break2_time_in: z.string().nullable(),
-  break2_time_out: z.string().nullable(),
+  time_in: z.string().datetime({ message: 'Invalid ISO datetime for time_in' }),
+  time_out: z.string().datetime({ message: 'Invalid ISO datetime for time_out' }).or(z.null()),
+  break1_time_in: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, "Invalid time format (HH:mm or HH:mm:ss)").nullable(),
+  break1_time_out: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, "Invalid time format (HH:mm or HH:mm:ss)").nullable(),
+  break2_time_in: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, "Invalid time format (HH:mm or HH:mm:ss)").nullable(),
+  break2_time_out: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, "Invalid time format (HH:mm or HH:mm:ss)").nullable(),
   adjustment1: z.number().optional(),
   adjustment2: z.number().optional(),
   adjustment3: z.number().optional(),
   adjustment4: z.number().optional(),
+  break1_new_time_in: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, "Invalid time format (HH:mm or HH:mm:ss)").nullable().optional(),
+  break1_new_time_out: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, "Invalid time format (HH:mm or HH:mm:ss)").nullable().optional(),
+  break2_new_time_in: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, "Invalid time format (HH:mm or HH:mm:ss)").nullable().optional(),
+  break2_new_time_out: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, "Invalid time format (HH:mm or HH:mm:ss)").nullable().optional(),
 });
 
 // Helper function to get restaurant timezone
@@ -35,13 +40,30 @@ async function getRestaurantTimeZone(restaurantId: number): Promise<string> {
   return timeZone;
 }
 
+// Helper to convert 'HH:mm' or 'HH:mm:ss' to ISO string for @db.Time()
+function toISOTime(time: string | null): string | null {
+  if (!time) return null;
+  // Ensure seconds are present
+  if (/^\d{2}:\d{2}$/.test(time)) time += ':00';
+  // Return as ISO string with a fixed date
+  return `1970-01-01T${time}.000Z`;
+}
+
 // Helper function to combine date and time in restaurant's timezone
 function combineDateAndTime(date: string, time: string, timeZone: string): Date {
-  const [hours, minutes] = time.split(':');
+  // Parse the time in 12-hour format
+  const [timePart, period] = time.split(' ');
+  const [hours, minutes] = timePart.split(':');
+  let hour = parseInt(hours);
+  
+  // Convert to 24-hour format
+  if (period === 'PM' && hour !== 12) hour += 12;
+  if (period === 'AM' && hour === 12) hour = 0;
+  
   const [year, month, day] = date.split('-').map(Number);
   
   // Create date in the specified timezone
-  const dateString = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}T${hours}:${minutes}:00`;
+  const dateString = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}T${String(hour).padStart(2, '0')}:${minutes}:00`;
   const formatter = new Intl.DateTimeFormat('en-US', {
     timeZone,
     year: 'numeric',
@@ -133,6 +155,32 @@ async function checkOverlappingTimeCards(
     console.error('Error checking for overlapping time cards:', error);
     throw error;
   }
+}
+
+// Helper to parse 'HH:mm' or 'HH:mm:ss' to Date object in a specific time zone
+function parseTimeInZone(date: string, time: string, timeZone: string): Date {
+  const [h, m, s] = time.split(':');
+  const [year, month, day] = date.split('-').map(Number);
+  return DateTime.fromObject(
+    {
+      year,
+      month,
+      day,
+      hour: Number(h),
+      minute: Number(m),
+      second: Number(s || '0'),
+    },
+    { zone: timeZone }
+  ).toJSDate();
+}
+
+// Helper to determine correct date for break time (handles overnight shifts)
+function getBreakDate(timeInDate: string, timeOutDate: string, breakTime: string, timeIn: string, timeOut: string): string {
+  // If break time is less than time in, and shift crosses midnight, use timeOutDate
+  if (breakTime < timeIn && timeOut > timeIn) {
+    return timeOutDate;
+  }
+  return timeInDate;
 }
 
 // Get time cards for an employee within a date range
@@ -261,6 +309,45 @@ router.post('/', authenticateToken, async (req, res) => {
     const data = timeCardSchema.parse(req.body);
     console.log('Validated data:', data);
     
+    // Get job details to calculate overtime rates
+    const job = await prisma.jobs.findUnique({
+      where: { jobs_id: data.jobs_id },
+      select: { 
+        overtime_daily: true,
+        overtime_weekly: true,
+        overtime_double: true
+      }
+    });
+
+    if (!job) {
+      return res.status(400).json({ error: 'Invalid job ID' });
+    }
+
+    // Get restaurant settings for overtime threshold
+    const restaurantSettings = await prisma.restaurant_settings.findUnique({
+      where: { restaurant_id: data.restaurant_id },
+      select: { 
+        overtime_daily_hours: true,
+        overtime_weekly_hours: true,
+        overtime_double_hours: true,
+        overtime_7th_day_rate: true,
+        overtime_6th_day_rate: true,
+        continuous_start_date: true,
+        continuous_length: true
+      }
+    });
+
+    if (!restaurantSettings) {
+      return res.status(400).json({ error: 'Restaurant settings not found' });
+    }
+
+    // Calculate overtime rates
+    const daily_ot_rate = Number(data.pay_rate) * Number(job.overtime_daily);
+    const weekly_ot_rate = Number(data.pay_rate) * Number(job.overtime_weekly);
+    const double_ot_rate = Number(data.pay_rate) * Number(job.overtime_double);
+    const seventh_day_ot_rate = Number(data.pay_rate) * Number(restaurantSettings.overtime_7th_day_rate || 0);
+    const sixth_day_ot_rate = Number(data.pay_rate) * Number(restaurantSettings.overtime_6th_day_rate || 0);
+    
     // Additional validation for time_in
     if (!data.time_in || !data.time_in.includes('T')) {
       return res.status(400).json({ 
@@ -299,35 +386,239 @@ router.post('/', authenticateToken, async (req, res) => {
       });
     }
 
+    // --- Break time validations (backend robust logic) ---
+    if (data.time_in && data.time_out) {
+      // Always fetch the dynamic time zone for this restaurant
+      const timeZone = await getRestaurantTimeZone(data.restaurant_id);
+      // Parse shift start and end in the restaurant's time zone
+      const shiftStart = DateTime.fromISO(data.time_in, { zone: timeZone });
+      const shiftEnd = DateTime.fromISO(data.time_out, { zone: timeZone });
+
+      // Helper to parse break time in the same day as shiftStart
+      function parseBreakTime(breakTime: string): DateTime {
+        const [hour, minute, second] = breakTime.split(':');
+        return DateTime.fromObject({
+          year: shiftStart.year,
+          month: shiftStart.month,
+          day: shiftStart.day,
+          hour: Number(hour),
+          minute: Number(minute),
+          second: Number(second || '0'),
+        }, { zone: timeZone });
+      }
+
+      // Break 1
+      if (data.break1_time_in || data.break1_time_out) {
+        if (!data.break1_time_in || !data.break1_time_out) {
+          return res.status(400).json({ error: 'Both Break 1 On and Off are required if either is set.' });
+        }
+        const break1Start = parseBreakTime(data.break1_time_in);
+        const break1End = parseBreakTime(data.break1_time_out);
+        if (break1Start < shiftStart) return res.status(400).json({ error: 'Break 1 On cannot be before Clock In.' });
+        if (break1End > shiftEnd) return res.status(400).json({ error: 'Break 1 Off cannot be after Clock Out.' });
+        if (break1End <= break1Start) return res.status(400).json({ error: 'Break 1 Off must be after Break 1 On.' });
+      }
+      // Break 2
+      if (data.break2_time_in || data.break2_time_out) {
+        if (!data.break2_time_in || !data.break2_time_out) {
+          return res.status(400).json({ error: 'Both Break 2 On and Off are required if either is set.' });
+        }
+        const break2Start = parseBreakTime(data.break2_time_in);
+        const break2End = parseBreakTime(data.break2_time_out);
+        if (break2Start < shiftStart) return res.status(400).json({ error: 'Break 2 On cannot be before Clock In.' });
+        if (break2End > shiftEnd) return res.status(400).json({ error: 'Break 2 Off cannot be after Clock Out.' });
+        if (break2End <= break2Start) return res.status(400).json({ error: 'Break 2 Off must be after Break 2 On.' });
+      }
+    }
+
     let regularTime = 0;
     let breakTime = 0;
     let totalTime = 0;
+    let dailyOvertime = 0;
+    let daily_ot_pay = 0;
+    let weeklyOvertime = 0;
+    let weekly_ot_pay = 0;
+    let doubleOvertime = 0;
+    let double_ot_pay = 0;
+    let seventh_day_overtime = 0;
+    let seventh_day_ot_pay = 0;
+    let sixth_day_overtime = 0;
+    let sixth_day_ot_pay = 0;
 
     if (timeOut) {
-      regularTime = (timeOut.getTime() - timeIn.getTime()) / (1000 * 60 * 60);
-      totalTime = regularTime - breakTime;
-    }
+      // Calculate total hours worked
+      const totalHours = (timeOut.getTime() - timeIn.getTime()) / (1000 * 60 * 60);
 
-    // Only calculate break time if break times are provided
-    if (data.break1_time_in && data.break1_time_out) {
-      const break1In = combineDateAndTime(timeInDate, data.break1_time_in, timeZone);
-      const break1Out = combineDateAndTime(timeInDate, data.break1_time_out, timeZone);
-      breakTime += (break1Out.getTime() - break1In.getTime()) / (1000 * 60 * 60);
-    }
+      // Calculate break time if breaks exist
+      if (data.break1_new_time_in && data.break1_new_time_out) {
+        const break1In = combineDateAndTime(data.time_in.split('T')[0], data.break1_new_time_in, timeZone);
+        const break1Out = combineDateAndTime(data.time_in.split('T')[0], data.break1_new_time_out, timeZone);
+        breakTime += (break1Out.getTime() - break1In.getTime()) / (1000 * 60 * 60);
+      } else if (data.break1_time_in && data.break1_time_out) {
+        const break1In = combineDateAndTime(data.time_in.split('T')[0], data.break1_time_in, timeZone);
+        const break1Out = combineDateAndTime(data.time_in.split('T')[0], data.break1_time_out, timeZone);
+        breakTime += (break1Out.getTime() - break1In.getTime()) / (1000 * 60 * 60);
+      }
 
-    if (data.break2_time_in && data.break2_time_out) {
-      const break2In = combineDateAndTime(timeInDate, data.break2_time_in, timeZone);
-      const break2Out = combineDateAndTime(timeInDate, data.break2_time_out, timeZone);
-      breakTime += (break2Out.getTime() - break2In.getTime()) / (1000 * 60 * 60);
-    }
+      if (data.break2_new_time_in && data.break2_new_time_out) {
+        const break2In = combineDateAndTime(data.time_in.split('T')[0], data.break2_new_time_in, timeZone);
+        const break2Out = combineDateAndTime(data.time_in.split('T')[0], data.break2_new_time_out, timeZone);
+        breakTime += (break2Out.getTime() - break2In.getTime()) / (1000 * 60 * 60);
+      } else if (data.break2_time_in && data.break2_time_out) {
+        const break2In = combineDateAndTime(data.time_in.split('T')[0], data.break2_time_in, timeZone);
+        const break2Out = combineDateAndTime(data.time_in.split('T')[0], data.break2_time_out, timeZone);
+        breakTime += (break2Out.getTime() - break2In.getTime()) / (1000 * 60 * 60);
+      }
+
+      // Calculate total time after breaks
+      totalTime = totalHours - breakTime;
 
     console.log('Time calculations:', {
       timeIn: timeIn.toISOString(),
-      timeOut: timeOut?.toISOString(),
-      regularTime,
+        timeOut: timeOut.toISOString(),
+        totalHours,
       breakTime,
-      totalTime,
-      timeZone
+        totalTime
+      });
+
+      // Calculate regular time (non-overtime hours)
+      if (restaurantSettings.overtime_daily_hours && Number(restaurantSettings.overtime_daily_hours) > 0) {
+        regularTime = Math.min(totalTime, Number(restaurantSettings.overtime_daily_hours));
+        dailyOvertime = Math.max(0, totalTime - Number(restaurantSettings.overtime_daily_hours));
+        daily_ot_pay = dailyOvertime * daily_ot_rate;
+      } else {
+        regularTime = totalTime;
+      }
+
+      // Calculate regular pay
+      const regular_pay = regularTime * Number(data.pay_rate);
+
+      // Calculate double overtime if threshold is set
+      if (restaurantSettings.overtime_double_hours && Number(restaurantSettings.overtime_double_hours) > 0) {
+        doubleOvertime = Math.max(0, totalTime - Number(restaurantSettings.overtime_double_hours));
+        double_ot_pay = doubleOvertime * double_ot_rate;
+      }
+
+      // Calculate weekly overtime if threshold is set
+      if (restaurantSettings.overtime_weekly_hours && Number(restaurantSettings.overtime_weekly_hours) > 0) {
+        // Get the start of the pay period based on continuous_start_date
+        const payPeriodStart = restaurantSettings.continuous_start_date ? new Date(restaurantSettings.continuous_start_date) : new Date();
+        const payPeriodLength = restaurantSettings.continuous_length || 7;
+        
+        // Calculate which week in the pay period this time card falls into
+        const timeCardDate = new Date(timeIn);
+        const daysSincePayPeriodStart = Math.floor((timeCardDate.getTime() - payPeriodStart.getTime()) / (24 * 60 * 60 * 1000));
+        const weekNumber = Math.floor(daysSincePayPeriodStart / 7);
+        
+        // Calculate the start and end of the specific week in the pay period
+        const weekStart = new Date(payPeriodStart.getTime() + (weekNumber * 7 * 24 * 60 * 60 * 1000));
+        const weekEnd = new Date(weekStart.getTime() + (7 * 24 * 60 * 60 * 1000));
+        
+        console.log('Weekly overtime calculation:', {
+          payPeriodStart: payPeriodStart.toISOString(),
+          timeCardDate: timeCardDate.toISOString(),
+          daysSincePayPeriodStart,
+          weekNumber,
+          weekStart: weekStart.toISOString(),
+          weekEnd: weekEnd.toISOString()
+        });
+        
+        // Find all time cards for this employee in the specific week
+        const weekTimeCards = await prisma.time_cards.findMany({
+          where: {
+            owner_id: data.owner_id,
+            restaurant_id: data.restaurant_id,
+            time_in: {
+              gte: weekStart,
+              lt: weekEnd
+            },
+            deleted: false
+          },
+          select: {
+            total_time: true,
+            time_card_id: true,
+            time_in: true
+          }
+        });
+
+        // Calculate total hours worked in the week
+        const totalWeekHours = weekTimeCards.reduce((sum, card) => sum + Number(card.total_time), 0);
+        
+        console.log('Weekly hours calculation:', {
+          weekTimeCards: weekTimeCards.map(card => ({
+            time_in: card.time_in,
+            total_time: card.total_time
+          })),
+          totalWeekHours,
+          overtimeThreshold: Number(restaurantSettings.overtime_weekly_hours)
+        });
+        
+        // Calculate weekly overtime
+        weeklyOvertime = Math.max(0, totalWeekHours - Number(restaurantSettings.overtime_weekly_hours));
+        weekly_ot_pay = weeklyOvertime * weekly_ot_rate;
+
+        console.log('Weekly overtime results:', {
+          weeklyOvertime,
+          weekly_ot_rate,
+          weekly_ot_pay
+        });
+
+        // Calculate seventh day overtime
+        seventh_day_overtime = 0;
+        seventh_day_ot_pay = 0;
+
+        // Count days worked in the week
+        const daysWorked = new Set(weekTimeCards.map(card => 
+          card.time_in ? new Date(card.time_in).toISOString().split('T')[0] : null
+        ).filter(Boolean)).size;
+
+        // If this is the 7th day worked in the week, all hours are at 7th day rate
+        if (daysWorked === 7) {
+          seventh_day_overtime = totalTime;
+          seventh_day_ot_pay = seventh_day_overtime * seventh_day_ot_rate;
+        }
+        // If this is the 6th day worked in the week, all hours are at 6th day rate
+        else if (daysWorked === 6) {
+          sixth_day_overtime = totalTime;
+          sixth_day_ot_pay = sixth_day_overtime * sixth_day_ot_rate;
+        }
+
+        console.log('Sixth/Seventh day overtime calculation:', {
+          daysWorked,
+          sixth_day_overtime,
+          sixth_day_ot_rate,
+          sixth_day_ot_pay,
+          seventh_day_overtime,
+          seventh_day_ot_rate,
+          seventh_day_ot_pay
+        });
+      }
+
+      // Calculate total cost (regular pay + all overtime pay)
+      const cost = regular_pay + daily_ot_pay + weekly_ot_pay + double_ot_pay + seventh_day_ot_pay + sixth_day_ot_pay;
+      
+      // Set overhead to 0 for now
+      const overhead = 0;
+      
+      // Calculate total burdened cost (cost + overhead)
+      const total_cost = cost + overhead;
+
+      console.log('Pay calculations:', {
+        regularTime,
+        regular_pay,
+        dailyOvertime,
+        daily_ot_pay,
+        weeklyOvertime,
+        weekly_ot_pay,
+        doubleOvertime,
+        double_ot_pay,
+        seventh_day_overtime,
+        seventh_day_ot_pay,
+        sixth_day_overtime,
+        sixth_day_ot_pay,
+        cost,
+        overhead,
+        total_cost
     });
 
     const timeCard = await prisma.time_cards.create({
@@ -335,13 +626,70 @@ router.post('/', authenticateToken, async (req, res) => {
         ...data,
         time_in: timeIn.toISOString(),
         time_out: timeOut?.toISOString() || null,
-        break1_time_in: data.break1_time_in || null,
-        break1_time_out: data.break1_time_out || null,
-        break2_time_in: data.break2_time_in || null,
-        break2_time_out: data.break2_time_out || null,
+        // Keep original break times unchanged but convert to ISO format
+        break1_time_in: data.break1_time_in ? combineDateAndTime(
+          data.time_in.split('T')[0],
+          data.break1_time_in,
+          timeZone
+        ).toISOString() : null,
+        break1_time_out: data.break1_time_out ? combineDateAndTime(
+          data.time_in.split('T')[0],
+          data.break1_time_out,
+          timeZone
+        ).toISOString() : null,
+        break2_time_in: data.break2_time_in ? combineDateAndTime(
+          data.time_in.split('T')[0],
+          data.break2_time_in,
+          timeZone
+        ).toISOString() : null,
+        break2_time_out: data.break2_time_out ? combineDateAndTime(
+          data.time_in.split('T')[0],
+          data.break2_time_out,
+          timeZone
+        ).toISOString() : null,
+        // Save edited break times in new break time fields
+        break1_new_time_in: data.break1_new_time_in ? combineDateAndTime(
+          data.time_in.split('T')[0],
+          data.break1_new_time_in,
+          timeZone
+        ).toISOString() : null,
+        break1_new_time_out: data.break1_new_time_out ? combineDateAndTime(
+          data.time_in.split('T')[0],
+          data.break1_new_time_out,
+          timeZone
+        ).toISOString() : null,
+        break2_new_time_in: data.break2_new_time_in ? combineDateAndTime(
+          data.time_in.split('T')[0],
+          data.break2_new_time_in,
+          timeZone
+        ).toISOString() : null,
+        break2_new_time_out: data.break2_new_time_out ? combineDateAndTime(
+          data.time_in.split('T')[0],
+          data.break2_new_time_out,
+          timeZone
+        ).toISOString() : null,
         regular_time: regularTime,
         break_time: breakTime,
         total_time: totalTime,
+        daily_ot_rate: daily_ot_rate,
+        daily_overtime: dailyOvertime,
+        daily_ot_pay: daily_ot_pay,
+        weekly_ot_rate: weekly_ot_rate,
+        weekly_overtime: weeklyOvertime,
+        weekly_ot_pay: weekly_ot_pay,
+        double_ot_rate: double_ot_rate,
+        double_overtime: doubleOvertime,
+        double_ot_pay: double_ot_pay,
+        seventh_day_ot_rate: seventh_day_ot_rate,
+        seventh_day_overtime: seventh_day_overtime,
+        seventh_day_ot_pay: seventh_day_ot_pay,
+        sixth_day_ot_rate: sixth_day_ot_rate,
+        sixth_day_overtime: sixth_day_overtime,
+        sixth_day_ot_pay: sixth_day_ot_pay,
+        regular_pay: regular_pay,
+        cost: cost,
+        overhead: overhead,
+        total_cost: total_cost,
         deleted: false,
         delete_count: 0,
         added: true,
@@ -359,6 +707,7 @@ router.post('/', authenticateToken, async (req, res) => {
     };
 
     res.status(201).json(responseData);
+    }
   } catch (error) {
     console.error('Error creating time card:', error);
     if (error instanceof z.ZodError) {
@@ -375,6 +724,45 @@ router.put('/:id', authenticateToken, async (req, res) => {
   try {
     const { id } = req.params;
     const data = timeCardSchema.parse(req.body);
+    
+    // Get job details to calculate overtime rates
+    const job = await prisma.jobs.findUnique({
+      where: { jobs_id: data.jobs_id },
+      select: { 
+        overtime_daily: true,
+        overtime_weekly: true,
+        overtime_double: true
+      }
+    });
+
+    if (!job) {
+      return res.status(400).json({ error: 'Invalid job ID' });
+    }
+
+    // Get restaurant settings for overtime threshold
+    const restaurantSettings = await prisma.restaurant_settings.findUnique({
+      where: { restaurant_id: data.restaurant_id },
+      select: { 
+        overtime_daily_hours: true,
+        overtime_weekly_hours: true,
+        overtime_double_hours: true,
+        overtime_7th_day_rate: true,
+        overtime_6th_day_rate: true,
+        continuous_start_date: true,
+        continuous_length: true
+      }
+    });
+
+    if (!restaurantSettings) {
+      return res.status(400).json({ error: 'Restaurant settings not found' });
+    }
+
+    // Calculate overtime rates
+    const daily_ot_rate = Number(data.pay_rate) * Number(job.overtime_daily);
+    const weekly_ot_rate = Number(data.pay_rate) * Number(job.overtime_weekly);
+    const double_ot_rate = Number(data.pay_rate) * Number(job.overtime_double);
+    const seventh_day_ot_rate = Number(data.pay_rate) * Number(restaurantSettings.overtime_7th_day_rate || 0);
+    const sixth_day_ot_rate = Number(data.pay_rate) * Number(restaurantSettings.overtime_6th_day_rate || 0);
     
     // Get restaurant timezone
     const timeZone = await getRestaurantTimeZone(data.restaurant_id);
@@ -410,52 +798,327 @@ router.put('/:id', authenticateToken, async (req, res) => {
       });
     }
 
+    // --- Break time validations (backend robust logic) ---
+    if (data.time_in && data.time_out) {
+      // Always fetch the dynamic time zone for this restaurant
+      const timeZone = await getRestaurantTimeZone(data.restaurant_id);
+      // Parse shift start and end in the restaurant's time zone
+      const shiftStart = DateTime.fromISO(data.time_in, { zone: timeZone });
+      const shiftEnd = DateTime.fromISO(data.time_out, { zone: timeZone });
+
+      // Helper to parse break time in the same day as shiftStart
+      function parseBreakTime(breakTime: string): DateTime {
+        const [hour, minute, second] = breakTime.split(':');
+        return DateTime.fromObject({
+          year: shiftStart.year,
+          month: shiftStart.month,
+          day: shiftStart.day,
+          hour: Number(hour),
+          minute: Number(minute),
+          second: Number(second || '0'),
+        }, { zone: timeZone });
+      }
+
+      // Break 1
+      if (data.break1_new_time_in && data.break1_new_time_out) {
+        const break1Start = parseBreakTime(data.break1_new_time_in);
+        const break1End = parseBreakTime(data.break1_new_time_out);
+        if (break1Start < shiftStart) return res.status(400).json({ error: 'Break 1 On cannot be before Clock In.' });
+        if (break1End > shiftEnd) return res.status(400).json({ error: 'Break 1 Off cannot be after Clock Out.' });
+        if (break1End <= break1Start) return res.status(400).json({ error: 'Break 1 Off must be after Break 1 On.' });
+      } else if (data.break1_time_in && data.break1_time_out) {
+        const break1Start = parseBreakTime(data.break1_time_in);
+        const break1End = parseBreakTime(data.break1_time_out);
+        if (break1Start < shiftStart) return res.status(400).json({ error: 'Break 1 On cannot be before Clock In.' });
+        if (break1End > shiftEnd) return res.status(400).json({ error: 'Break 1 Off cannot be after Clock Out.' });
+        if (break1End <= break1Start) return res.status(400).json({ error: 'Break 1 Off must be after Break 1 On.' });
+      }
+      // Break 2
+      if (data.break2_new_time_in && data.break2_new_time_out) {
+        const break2Start = parseBreakTime(data.break2_new_time_in);
+        const break2End = parseBreakTime(data.break2_new_time_out);
+        if (break2Start < shiftStart) return res.status(400).json({ error: 'Break 2 On cannot be before Clock In.' });
+        if (break2End > shiftEnd) return res.status(400).json({ error: 'Break 2 Off cannot be after Clock Out.' });
+        if (break2End <= break2Start) return res.status(400).json({ error: 'Break 2 Off must be after Break 2 On.' });
+      } else if (data.break2_time_in && data.break2_time_out) {
+        const break2Start = parseBreakTime(data.break2_time_in);
+        const break2End = parseBreakTime(data.break2_time_out);
+        if (break2Start < shiftStart) return res.status(400).json({ error: 'Break 2 On cannot be before Clock In.' });
+        if (break2End > shiftEnd) return res.status(400).json({ error: 'Break 2 Off cannot be after Clock Out.' });
+        if (break2End <= break2Start) return res.status(400).json({ error: 'Break 2 Off must be after Break 2 On.' });
+      }
+    }
+
     let regularTime = 0;
     let breakTime = 0;
     let totalTime = 0;
+    let dailyOvertime = 0;
+    let daily_ot_pay = 0;
+    let weeklyOvertime = 0;
+    let weekly_ot_pay = 0;
+    let doubleOvertime = 0;
+    let double_ot_pay = 0;
+    let seventh_day_overtime = 0;
+    let seventh_day_ot_pay = 0;
+    let sixth_day_overtime = 0;
+    let sixth_day_ot_pay = 0;
 
     if (timeOut) {
-      regularTime = (timeOut.getTime() - timeIn.getTime()) / (1000 * 60 * 60);
-    }
+      // Calculate total hours worked
+      const totalHours = (timeOut.getTime() - timeIn.getTime()) / (1000 * 60 * 60);
 
-    if (data.break1_time_in && data.break1_time_out) {
-      const break1In = combineDateAndTime(data.time_in.split('T')[0], data.break1_time_in, timeZone);
-      const break1Out = combineDateAndTime(data.time_in.split('T')[0], data.break1_time_out, timeZone);
-      breakTime += (break1Out.getTime() - break1In.getTime()) / (1000 * 60 * 60);
-    }
+      // Calculate break time if breaks exist
+      if (data.break1_new_time_in && data.break1_new_time_out) {
+        const break1In = combineDateAndTime(data.time_in.split('T')[0], data.break1_new_time_in, timeZone);
+        const break1Out = combineDateAndTime(data.time_in.split('T')[0], data.break1_new_time_out, timeZone);
+        breakTime += (break1Out.getTime() - break1In.getTime()) / (1000 * 60 * 60);
+      } else if (data.break1_time_in && data.break1_time_out) {
+        const break1In = combineDateAndTime(data.time_in.split('T')[0], data.break1_time_in, timeZone);
+        const break1Out = combineDateAndTime(data.time_in.split('T')[0], data.break1_time_out, timeZone);
+        breakTime += (break1Out.getTime() - break1In.getTime()) / (1000 * 60 * 60);
+      }
 
-    if (data.break2_time_in && data.break2_time_out) {
-      const break2In = combineDateAndTime(data.time_in.split('T')[0], data.break2_time_in, timeZone);
-      const break2Out = combineDateAndTime(data.time_in.split('T')[0], data.break2_time_out, timeZone);
-      breakTime += (break2Out.getTime() - break2In.getTime()) / (1000 * 60 * 60);
-    }
+      if (data.break2_new_time_in && data.break2_new_time_out) {
+        const break2In = combineDateAndTime(data.time_in.split('T')[0], data.break2_new_time_in, timeZone);
+        const break2Out = combineDateAndTime(data.time_in.split('T')[0], data.break2_new_time_out, timeZone);
+        breakTime += (break2Out.getTime() - break2In.getTime()) / (1000 * 60 * 60);
+      } else if (data.break2_time_in && data.break2_time_out) {
+        const break2In = combineDateAndTime(data.time_in.split('T')[0], data.break2_time_in, timeZone);
+        const break2Out = combineDateAndTime(data.time_in.split('T')[0], data.break2_time_out, timeZone);
+        breakTime += (break2Out.getTime() - break2In.getTime()) / (1000 * 60 * 60);
+      }
 
-    totalTime = regularTime - breakTime;
+      // Calculate total time after breaks
+      totalTime = totalHours - breakTime;
 
     console.log('Time calculations for update:', {
       timeIn: timeIn.toISOString(),
-      timeOut: timeOut?.toISOString(),
-      regularTime,
+        timeOut: timeOut.toISOString(),
+        totalHours,
       breakTime,
-      totalTime,
-      timeZone
+        totalTime
+      });
+
+      // Calculate regular time (non-overtime hours)
+      if (restaurantSettings.overtime_daily_hours && Number(restaurantSettings.overtime_daily_hours) > 0) {
+        regularTime = Math.min(totalTime, Number(restaurantSettings.overtime_daily_hours));
+        dailyOvertime = Math.max(0, totalTime - Number(restaurantSettings.overtime_daily_hours));
+        daily_ot_pay = dailyOvertime * daily_ot_rate;
+      } else {
+        regularTime = totalTime;
+      }
+
+      // Calculate regular pay
+      const regular_pay = regularTime * Number(data.pay_rate);
+
+      // Calculate double overtime if threshold is set
+      if (restaurantSettings.overtime_double_hours && Number(restaurantSettings.overtime_double_hours) > 0) {
+        doubleOvertime = Math.max(0, totalTime - Number(restaurantSettings.overtime_double_hours));
+        double_ot_pay = doubleOvertime * double_ot_rate;
+      }
+
+      // Calculate weekly overtime if threshold is set
+      if (restaurantSettings.overtime_weekly_hours && Number(restaurantSettings.overtime_weekly_hours) > 0) {
+        // Get the start of the pay period based on continuous_start_date
+        const payPeriodStart = restaurantSettings.continuous_start_date ? new Date(restaurantSettings.continuous_start_date) : new Date();
+        const payPeriodLength = restaurantSettings.continuous_length || 7;
+        
+        // Calculate which week in the pay period this time card falls into
+        const timeCardDate = new Date(timeIn);
+        const daysSincePayPeriodStart = Math.floor((timeCardDate.getTime() - payPeriodStart.getTime()) / (24 * 60 * 60 * 1000));
+        const weekNumber = Math.floor(daysSincePayPeriodStart / 7);
+        
+        // Calculate the start and end of the specific week in the pay period
+        const weekStart = new Date(payPeriodStart.getTime() + (weekNumber * 7 * 24 * 60 * 60 * 1000));
+        const weekEnd = new Date(weekStart.getTime() + (7 * 24 * 60 * 60 * 1000));
+        
+        console.log('Weekly overtime calculation:', {
+          payPeriodStart: payPeriodStart.toISOString(),
+          timeCardDate: timeCardDate.toISOString(),
+          daysSincePayPeriodStart,
+          weekNumber,
+          weekStart: weekStart.toISOString(),
+          weekEnd: weekEnd.toISOString()
+        });
+        
+        // Find all time cards for this employee in the specific week
+        const weekTimeCards = await prisma.time_cards.findMany({
+          where: {
+            owner_id: data.owner_id,
+            restaurant_id: data.restaurant_id,
+            time_in: {
+              gte: weekStart,
+              lt: weekEnd
+            },
+            deleted: false
+          },
+          select: {
+            total_time: true,
+            time_card_id: true,
+            time_in: true
+          }
+        });
+
+        // Calculate total hours worked in the week
+        const totalWeekHours = weekTimeCards.reduce((sum, card) => sum + Number(card.total_time), 0);
+        
+        console.log('Weekly hours calculation:', {
+          weekTimeCards: weekTimeCards.map(card => ({
+            time_in: card.time_in,
+            total_time: card.total_time
+          })),
+          totalWeekHours,
+          overtimeThreshold: Number(restaurantSettings.overtime_weekly_hours)
+        });
+        
+        // Calculate weekly overtime
+        weeklyOvertime = Math.max(0, totalWeekHours - Number(restaurantSettings.overtime_weekly_hours));
+        weekly_ot_pay = weeklyOvertime * weekly_ot_rate;
+
+        console.log('Weekly overtime results:', {
+          weeklyOvertime,
+          weekly_ot_rate,
+          weekly_ot_pay
+        });
+
+        // Calculate seventh day overtime
+        seventh_day_overtime = 0;
+        seventh_day_ot_pay = 0;
+
+        // Count days worked in the week
+        const daysWorked = new Set(weekTimeCards.map(card => 
+          card.time_in ? new Date(card.time_in).toISOString().split('T')[0] : null
+        ).filter(Boolean)).size;
+
+        // If this is the 7th day worked in the week, all hours are at 7th day rate
+        if (daysWorked === 7) {
+          seventh_day_overtime = totalTime;
+          seventh_day_ot_pay = seventh_day_overtime * seventh_day_ot_rate;
+        }
+        // If this is the 6th day worked in the week, all hours are at 6th day rate
+        else if (daysWorked === 6) {
+          sixth_day_overtime = totalTime;
+          sixth_day_ot_pay = sixth_day_overtime * sixth_day_ot_rate;
+        }
+
+        console.log('Sixth/Seventh day overtime calculation:', {
+          daysWorked,
+          sixth_day_overtime,
+          sixth_day_ot_rate,
+          sixth_day_ot_pay,
+          seventh_day_overtime,
+          seventh_day_ot_rate,
+          seventh_day_ot_pay
+        });
+      }
+
+      // Calculate total cost (regular pay + all overtime pay)
+      const cost = regular_pay + daily_ot_pay + weekly_ot_pay + double_ot_pay + seventh_day_ot_pay + sixth_day_ot_pay;
+      
+      // Set overhead to 0 for now
+      const overhead = 0;
+      
+      // Calculate total burdened cost (cost + overhead)
+      const total_cost = cost + overhead;
+
+      console.log('Pay calculations:', {
+        regularTime,
+        regular_pay,
+        dailyOvertime,
+        daily_ot_pay,
+        weeklyOvertime,
+        weekly_ot_pay,
+        doubleOvertime,
+        double_ot_pay,
+        seventh_day_overtime,
+        seventh_day_ot_pay,
+        sixth_day_overtime,
+        sixth_day_ot_pay,
+        cost,
+        overhead,
+        total_cost
     });
+
+    // Prepare update data
+    const updateData: any = {
+      ...data,
+      time_in: timeIn.toISOString(),
+      time_out: timeOut.toISOString(),
+      // Keep original break times unchanged but convert to ISO format
+      break1_time_in: data.break1_time_in ? combineDateAndTime(
+        data.time_in.split('T')[0],
+        data.break1_time_in,
+        timeZone
+      ).toISOString() : null,
+      break1_time_out: data.break1_time_out ? combineDateAndTime(
+        data.time_in.split('T')[0],
+        data.break1_time_out,
+        timeZone
+      ).toISOString() : null,
+      break2_time_in: data.break2_time_in ? combineDateAndTime(
+        data.time_in.split('T')[0],
+        data.break2_time_in,
+        timeZone
+      ).toISOString() : null,
+      break2_time_out: data.break2_time_out ? combineDateAndTime(
+        data.time_in.split('T')[0],
+        data.break2_time_out,
+        timeZone
+      ).toISOString() : null,
+      // Save edited break times in new break time fields
+      break1_new_time_in: data.break1_new_time_in ? combineDateAndTime(
+        data.time_in.split('T')[0],
+        data.break1_new_time_in,
+        timeZone
+      ).toISOString() : null,
+      break1_new_time_out: data.break1_new_time_out ? combineDateAndTime(
+        data.time_in.split('T')[0],
+        data.break1_new_time_out,
+        timeZone
+      ).toISOString() : null,
+      break2_new_time_in: data.break2_new_time_in ? combineDateAndTime(
+        data.time_in.split('T')[0],
+        data.break2_new_time_in,
+        timeZone
+      ).toISOString() : null,
+      break2_new_time_out: data.break2_new_time_out ? combineDateAndTime(
+        data.time_in.split('T')[0],
+        data.break2_new_time_out,
+        timeZone
+      ).toISOString() : null,
+      regular_time: regularTime,
+      break_time: breakTime,
+      total_time: totalTime,
+      daily_ot_rate: daily_ot_rate,
+      daily_overtime: dailyOvertime,
+      daily_ot_pay: daily_ot_pay,
+      weekly_ot_rate: weekly_ot_rate,
+      weekly_overtime: weeklyOvertime,
+      weekly_ot_pay: weekly_ot_pay,
+      double_ot_rate: double_ot_rate,
+      double_overtime: doubleOvertime,
+      double_ot_pay: double_ot_pay,
+      seventh_day_ot_rate: seventh_day_ot_rate,
+      seventh_day_overtime: seventh_day_overtime,
+      seventh_day_ot_pay: seventh_day_ot_pay,
+      sixth_day_ot_rate: sixth_day_ot_rate,
+      sixth_day_overtime: sixth_day_overtime,
+      sixth_day_ot_pay: sixth_day_ot_pay,
+      regular_pay: regular_pay,
+      cost: cost,
+      overhead: overhead,
+      total_cost: total_cost,
+      edited: true,
+    };
+    // Only update time_out if a value is provided
+    if (data.time_out) {
+        updateData.time_out = timeOut.toISOString();
+    }
+    // Otherwise, do not include time_out in the update (leave as is)
 
     const timeCard = await prisma.time_cards.update({
       where: { time_card_id: BigInt(id) },
-      data: {
-        ...data,
-        time_in: timeIn.toISOString(),
-        time_out: timeOut?.toISOString() || null,
-        break1_time_in: data.break1_time_in || null,
-        break1_time_out: data.break1_time_out || null,
-        break2_time_in: data.break2_time_in || null,
-        break2_time_out: data.break2_time_out || null,
-        regular_time: regularTime,
-        break_time: breakTime,
-        total_time: totalTime,
-        edited: true,
-      },
+      data: updateData,
     });
 
     // Convert BigInt to string before sending response
@@ -465,6 +1128,7 @@ router.put('/:id', authenticateToken, async (req, res) => {
     };
 
     res.json(responseData);
+    }
   } catch (error) {
     console.error('Error updating time card:', error);
     if (error instanceof z.ZodError) {
@@ -503,52 +1167,88 @@ router.delete('/:id', authenticateToken, async (req, res) => {
   }
 });
 
-const checkForOverlappingTimeCards = (newTimeIn: string, newTimeOut: string): boolean => {
-    if (!selectedEmployee || !timeCards || !newTimeIn || !newTimeOut || !restaurantSettings) return false;
-    
-    // Get restaurant's timezone
-    const timeZone = restaurantSettings.time_zone.replace('_', '/');
-    
-    // Convert new times to UTC timestamps while preserving the local time in restaurant's timezone
-    const newStartDate = new Date(newTimeIn);
-    const newEndDate = new Date(newTimeOut);
+// POST /clockout-all/:restaurantId - Clock out all open time cards for a restaurant
+router.post('/clockout-all/:restaurantId', authenticateToken, async (req, res) => {
+  try {
+    const { restaurantId } = req.params;
+    const restaurant_id = parseInt(restaurantId);
+    if (!restaurant_id) return res.status(400).json({ error: 'Invalid restaurant ID' });
 
-    // ... rest of the function implementation ...
+    // Get restaurant settings (automatic_clock_out and time_zone)
+    const settings = await prisma.restaurant_settings.findUnique({
+      where: { restaurant_id },
+      select: { automatic_clock_out: true, time_zone: true }
+    });
+    if (!settings || !settings.automatic_clock_out) {
+      return res.status(400).json({ error: 'Automatic clock out time not set for this restaurant' });
+    }
+    const timeZone = (settings.time_zone || 'UTC').replace('_', '/');
+    const autoClockOutTime = settings.automatic_clock_out; // Date object (time only)
 
-    const hasOverlap = (
-        (newStart >= cardStart && newStart < cardEnd) || // New start during existing shift
-        (newEnd > cardStart && newEnd <= cardEnd) || // New end during existing shift
-        (newStart <= cardStart && newEnd >= cardEnd) || // New shift contains existing
-        (newStart >= cardStart && newEnd <= cardEnd) // Existing shift contains new
+    // Get today's date in the restaurant's timezone
+    const now = new Date();
+    const formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    const parts = formatter.formatToParts(now);
+    const year = parseInt(parts.find(p => p.type === 'year')?.value || '0');
+    const month = parseInt(parts.find(p => p.type === 'month')?.value || '1');
+    const day = parseInt(parts.find(p => p.type === 'day')?.value || '1');
+
+    // Compose the clock out Date in the restaurant's timezone
+    const autoHour = autoClockOutTime.getHours();
+    const autoMinute = autoClockOutTime.getMinutes();
+    const autoSecond = autoClockOutTime.getSeconds();
+    const localDateString = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}T${autoHour.toString().padStart(2, '0')}:${autoMinute.toString().padStart(2, '0')}:${autoSecond.toString().padStart(2, '0')}`;
+    // Create a date object in the restaurant's local time zone
+    const localDate = new Date(
+      new Date(
+        new Date().toLocaleString('en-US', { timeZone })
+      ).toDateString() + ` ${autoHour.toString().padStart(2, '0')}:${autoMinute.toString().padStart(2, '0')}:${autoSecond.toString().padStart(2, '0')}`
     );
+    // Use localDate directly as the UTC value for storage
+    const clockOutDate = localDate;
 
-    console.log('Overlap Check:', {
-        timeZone,
-        newShift: {
-            start: new Date(newStart).toLocaleString('en-US', { timeZone }),
-            end: new Date(newEnd).toLocaleString('en-US', { timeZone })
-        },
-        existingShift: {
-            start: new Date(cardStart).toLocaleString('en-US', { timeZone }),
-            end: new Date(cardEnd).toLocaleString('en-US', { timeZone })
-        }
+    // Find all open time cards for this restaurant
+    const openTimeCards = await prisma.time_cards.findMany({
+      where: {
+        restaurant_id,
+        time_out: null,
+        deleted: false
+      }
     });
 
-    return hasOverlap;
-};
-
-const validateTimeCardData = (data: FormData): string[] => {
-    // ... other validations ...
-    
-    if (errors.length === 0 && restaurantSettings) {
-        const timeIn = combineDateAndTime(data.date_in, data.time_in);
-        const timeOut = combineDateAndTime(data.date_out, data.time_out);
-        
-        // Check for overlapping time cards
-        if (checkForOverlappingTimeCards(timeIn, timeOut)) {
-            errors.push('This time period overlaps with an existing time card for this employee');
+    let updatedCount = 0;
+    for (const card of openTimeCards) {
+      await prisma.time_cards.update({
+        where: { time_card_id: card.time_card_id },
+        data: {
+          time_out: clockOutDate,
+          automatic_clock_out: true,
+          edited: true
         }
+      });
+      updatedCount++;
     }
-};
+
+    // LOGGING for debugging
+    console.log('[AutoClockout Debug] Server now:', new Date().toISOString(), 'Server local:', new Date().toLocaleString());
+    console.log('[AutoClockout Debug] Restaurant timeZone:', timeZone);
+    console.log('[AutoClockout Debug] Date parts:', { year, month, day, autoHour, autoMinute, autoSecond });
+    console.log('[AutoClockout Debug] localDateString:', localDateString);
+    console.log('[AutoClockout Debug] localDate (toISOString):', localDate.toISOString());
+    console.log('[AutoClockout Debug] localDate (toLocaleString, tz):', localDate.toLocaleString('en-US', { timeZone }));
+    console.log('[AutoClockout Debug] clockOutDate (toISOString):', clockOutDate.toISOString());
+    console.log('[AutoClockout Debug] clockOutDate (toLocaleString, tz):', clockOutDate.toLocaleString('en-US', { timeZone }));
+
+    res.json({ message: `Clocked out ${updatedCount} open time card(s) at ${clockOutDate.toISOString()} (${timeZone})` });
+  } catch (error) {
+    console.error('Error in clockout-all:', error);
+    res.status(500).json({ error: 'Failed to clock out all open time cards' });
+  }
+});
 
 export default router; 

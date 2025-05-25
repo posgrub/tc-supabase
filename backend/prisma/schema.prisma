@@ -139,7 +139,7 @@ model restaurant_settings {
   id1_mandatory            Boolean   @default(false)
   id2_mandatory            Boolean   @default(false)
   minimum_wage             Decimal   @default(0) @db.Decimal(5,2)
-  automatic_clock_out      DateTime?
+  automatic_clock_out      DateTime? @db.Time
   payroll_type            payroll_type @default(Continuous)
   continuous_start_date    DateTime?
   continuous_length        Int       @default(7)

@@ -5,6 +5,51 @@ import { Prisma } from '@prisma/client';
 
 const router = express.Router();
 
+// Utility: Convert 'hh:mm AM/PM' to Date object (for TIME field)
+function timeStringToDate(time12: string): Date | null {
+  if (!time12) return null;
+  // Try 'hh:mm AM/PM'
+  let clean = time12.trim().replace(/\s+/, ' ');
+  let match = clean.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (match) {
+    let [_, hourStr, minuteStr, period] = match;
+    let hours = parseInt(hourStr, 10);
+    let minutes = parseInt(minuteStr, 10);
+    if (period.toUpperCase() === 'PM' && hours !== 12) hours += 12;
+    if (period.toUpperCase() === 'AM' && hours === 12) hours = 0;
+    return new Date(1970, 0, 1, hours, minutes, 0);
+  }
+  // Try 'HH:mm:ss'
+  match = clean.match(/^(\d{1,2}):(\d{2}):(\d{2})$/);
+  if (match) {
+    let [_, hourStr, minuteStr, secondStr] = match;
+    let hours = parseInt(hourStr, 10);
+    let minutes = parseInt(minuteStr, 10);
+    let seconds = parseInt(secondStr, 10);
+    return new Date(1970, 0, 1, hours, minutes, seconds);
+  }
+  // Try 'HH:mm'
+  match = clean.match(/^(\d{1,2}):(\d{2})$/);
+  if (match) {
+    let [_, hourStr, minuteStr] = match;
+    let hours = parseInt(hourStr, 10);
+    let minutes = parseInt(minuteStr, 10);
+    return new Date(1970, 0, 1, hours, minutes, 0);
+  }
+  return null;
+}
+
+// Utility: Convert Date object (from TIME field) to 'hh:mm AM/PM'
+function dateToTimeString(date: Date | string | null): string {
+  if (!date) return '';
+  const d = new Date(date);
+  let hours = d.getHours();
+  const minutes = d.getMinutes();
+  const period = hours >= 12 ? 'PM' : 'AM';
+  const displayHours = hours % 12 || 12;
+  return `${displayHours}:${minutes.toString().padStart(2, '0')} ${period}`;
+}
+
 // Get restaurant settings
 router.get('/:restaurantId', authMiddleware, async (req: Request, res: Response) => {
   try {
@@ -73,7 +118,26 @@ router.get('/:restaurantId', authMiddleware, async (req: Request, res: Response)
       return res.json(defaultSettings);
     }
 
-    res.json(settings);
+    // In the GET route (or after updating), convert automatic_clock_out to 'hh:mm AM/PM' before sending to frontend
+    // (Assume this is after getting 'result' from Prisma)
+    if (settings && settings.automatic_clock_out) {
+      settings.automatic_clock_out = dateToTimeString(settings.automatic_clock_out);
+    }
+
+    // After updating or fetching, make a copy for the response and convert automatic_clock_out to string only in the response
+    let responseResult: any = {};
+    if (settings) {
+      responseResult = { ...settings };
+      if (settings.automatic_clock_out instanceof Date) {
+        responseResult.automatic_clock_out = dateToTimeString(settings.automatic_clock_out);
+      } else if (typeof settings.automatic_clock_out === 'string') {
+        responseResult.automatic_clock_out = settings.automatic_clock_out;
+      } else {
+        responseResult.automatic_clock_out = '';
+      }
+    }
+
+    res.json(responseResult);
   } catch (error) {
     console.error('Error fetching restaurant settings:', error);
     res.status(500).json({ error: 'Internal server error' });
@@ -142,10 +206,23 @@ router.put('/:restaurantId', authMiddleware, async (req: Request, res: Response)
     delete settings.created_at;
     delete settings.updated_at;
 
-    // Convert date strings to Date objects if they exist
+    // Convert date strings to Date objects if they exist (except automatic_clock_out)
     if (settings.continuous_start_date) {
       settings.continuous_start_date = new Date(settings.continuous_start_date);
     }
+
+    // In the PUT route, ensure settings.automatic_clock_out is only a Date or null before saving
+    if (settings.automatic_clock_out) {
+      if (typeof settings.automatic_clock_out === 'string') {
+        settings.automatic_clock_out = timeStringToDate(settings.automatic_clock_out);
+      } else if (!(settings.automatic_clock_out instanceof Date)) {
+        settings.automatic_clock_out = null;
+      }
+    }
+
+    // Log the incoming settings and the final data being sent to Prisma
+    console.log('Incoming settings:', settings);
+    console.log('Final data being sent to Prisma:', settings);
 
     // Update restaurant settings using Prisma ORM
     const result = await prisma.restaurant_settings.update({
@@ -155,7 +232,20 @@ router.put('/:restaurantId', authMiddleware, async (req: Request, res: Response)
       data: settings
     });
 
-    res.json(result);
+    // In the GET and PUT routes, after fetching or updating, prepare a response object with automatic_clock_out as a string for the frontend
+    let responseResult: any = {};
+    if (result) {
+      responseResult = { ...result };
+      if (result.automatic_clock_out instanceof Date) {
+        responseResult.automatic_clock_out = dateToTimeString(result.automatic_clock_out);
+      } else if (typeof result.automatic_clock_out === 'string') {
+        responseResult.automatic_clock_out = result.automatic_clock_out;
+      } else {
+        responseResult.automatic_clock_out = '';
+      }
+    }
+
+    res.json(responseResult);
   } catch (error) {
     console.error('Error updating restaurant settings:', error);
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
