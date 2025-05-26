@@ -134,6 +134,21 @@ This document outlines all the working pages in the application, from users to e
   - Enhanced error handling
   - Proper authentication token management
 
+### 12. Punch In/Out Page (`/dashboard/punch-in-out`)
+- **Location**: `frontend/pages/dashboard/punch-in-out.tsx`
+- **Pin Pad Component**: `frontend/components/restaurant/PinPad.tsx`
+- **Backend Routes**: `backend/routes/timecards.ts` (API for PIN-based clock in/out)
+- **Purpose**: Allow employees to clock in and out using a number pin pad
+- **Key Components**:
+  - `PinPad` - Number pad for PIN entry
+  - `ClockInOutForm` - Handles PIN submission and clock in/out logic
+  - `Card` - UI container
+- **Features**:
+  - Enter PIN to clock in/out
+  - Error handling for invalid PINs
+  - Success/failure notifications
+  - Secure PIN entry
+
 ## Backend Structure
 The backend follows a RESTful API architecture with the following structure:
 ```

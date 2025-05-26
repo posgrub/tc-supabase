@@ -78,9 +78,11 @@ Once logged in and restaurant is associated:
     - Status: Basic page created
     - TODO: Implement time tracking, clock in/out
 
-11. General Settings 🚧
-    - Status: Basic page created
-    - TODO: Implement system-wide settings
+11. Punch In/Out 🚧
+    - Status: In Progress
+    - Allows employees to clock in and out using a PIN pad interface.
+    - Backend API for PIN authentication and time card creation/updating.
+    - Follows the same structure and UI patterns as other dashboard pages.
 
 ---
 
@@ -139,12 +141,14 @@ y-Clock-In-Out-app/
 │   │       └── jobs.tsx      # Jobs Management
 │   │       ├── employees.tsx # Employee Management
 │   │       ├── timecards.tsx # Time Cards
+│   │       ├── punch-in-out.tsx # Punch In/Out page
 │   │       ├── user-restaurant-settings.tsx # User Restaurant Access
 │   │       └── general-settings.tsx # General Settings: Company Settings
 │   ├── components/           # Reusable UI components
 │   │   ├── auth/            # Authentication components
 │   │   ├── layout/          # Layout components
 │   │   └── ui/              # UI components
+│   │   ├── restaurant/PinPad.tsx   # Pin pad component for entering PINs
 │   ├── context/             # Auth and app-wide context
 │   ├── styles/              # Global and module styles
 │   └── utils/               # API calls, helpers
@@ -189,3 +193,4 @@ y-Clock-In-Out-app/
 - Settings management implementation
 - Testing and validation
 - Documentation
+- Punch In/Out page and pin pad component

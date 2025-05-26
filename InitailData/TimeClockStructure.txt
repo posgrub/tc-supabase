@@ -39,7 +39,9 @@ my-Clock-In-Out-app/
 │   │       ├── timecards.tsx
 │   │       ├── user-restaurant-settings.tsx
 │   │       ├── general-settings.tsx   # Put Company Name Here
+│   │       ├── punch-in-out.tsx      # Punch In/Out page with pin pad for clocking in/out
 │   ├── components/           # Reusable UI components (NavBar, Layout, Forms)
+│   │   ├── restaurant/PinPad.tsx   # Reusable pin pad component for entering PINs
 │   ├── context/              # Auth and app-wide context
 │   ├── styles/               # Global and module styles
 │   └── utils/                # API calls, helpers

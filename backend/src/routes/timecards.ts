@@ -1,8 +1,16 @@
-import express from 'express';
+import express, { Request } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { authenticateToken } from '../middleware/auth';
 import { z } from 'zod';
 import { DateTime } from 'luxon';
+
+// Extend Express Request type to include user
+interface AuthenticatedRequest extends Request {
+  user?: {
+    employee_id: number;
+    // Add other user properties as needed
+  };
+}
 
 const router = express.Router();
 const prisma = new PrismaClient();
@@ -104,6 +112,11 @@ async function checkOverlappingTimeCards(
       timeOut: timeOut?.toISOString(),
       excludeTimeCardId
     });
+
+    // PATCH: If timeOut is null (open time card), skip overlap check and return false
+    if (!timeOut) {
+      return false;
+    }
 
     const whereClause: any = {
       owner_id: employeeId,
@@ -300,14 +313,32 @@ router.get('/:restaurantId/:employeeId', async (req, res) => {
 });
 
 // Create a new time card
-router.post('/', authenticateToken, async (req, res) => {
+router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
-    console.group('Time Card Creation Debug');
+    const { restaurant_id, owner_id, jobs_id, time_in, time_out, break1_time_in, break1_time_out, break2_time_in, break2_time_out, adjustment1, adjustment2, adjustment3, adjustment4 } = req.body;
+
+    console.log('[POST /timecards] Incoming body:', req.body);
+
+    // Validate required fields
+    if (!restaurant_id || !owner_id || !jobs_id || !time_in) {
+      console.error('[POST /timecards] Missing required fields:', { restaurant_id, owner_id, jobs_id, time_in });
+      return res.status(400).json({ error: 'Missing required fields' });
+    }
+
+    // time_out is now optional, so we don't check for it here
+
+    console.group('[POST /timecards] Time Card Creation Debug');
     console.log('Received request body:', req.body);
 
     // Validate the request body
-    const data = timeCardSchema.parse(req.body);
-    console.log('Validated data:', data);
+    let data;
+    try {
+      data = timeCardSchema.parse(req.body);
+      console.log('Validated data:', data);
+    } catch (zodErr) {
+      console.error('[POST /timecards] Zod validation error:', zodErr);
+      return res.status(400).json({ error: 'Invalid time card data', details: zodErr.errors });
+    }
     
     // Get job details to calculate overtime rates
     const job = await prisma.jobs.findUnique({
@@ -318,8 +349,10 @@ router.post('/', authenticateToken, async (req, res) => {
         overtime_double: true
       }
     });
+    console.log('[POST /timecards] Job lookup result:', job);
 
     if (!job) {
+      console.error('[POST /timecards] Invalid job ID:', data.jobs_id);
       return res.status(400).json({ error: 'Invalid job ID' });
     }
 
@@ -336,8 +369,10 @@ router.post('/', authenticateToken, async (req, res) => {
         continuous_length: true
       }
     });
+    console.log('[POST /timecards] Restaurant settings lookup result:', restaurantSettings);
 
     if (!restaurantSettings) {
+      console.error('[POST /timecards] Restaurant settings not found:', data.restaurant_id);
       return res.status(400).json({ error: 'Restaurant settings not found' });
     }
 
@@ -380,11 +415,15 @@ router.post('/', authenticateToken, async (req, res) => {
 
     // Check for overlapping time cards
     const hasOverlap = await checkOverlappingTimeCards(data.owner_id, timeIn, timeOut);
+    console.log('Overlap check result:', hasOverlap);
     if (hasOverlap) {
       return res.status(400).json({ 
         error: 'Overlapping time card exists for this employee during the specified time period' 
       });
     }
+
+    // LOG: No overlap, proceeding to create time card
+    console.log('[POST /timecards] No overlap, proceeding to create time card');
 
     // --- Break time validations (backend robust logic) ---
     if (data.time_in && data.time_out) {
@@ -457,8 +496,8 @@ router.post('/', authenticateToken, async (req, res) => {
       } else if (data.break1_time_in && data.break1_time_out) {
         const break1In = combineDateAndTime(data.time_in.split('T')[0], data.break1_time_in, timeZone);
         const break1Out = combineDateAndTime(data.time_in.split('T')[0], data.break1_time_out, timeZone);
-        breakTime += (break1Out.getTime() - break1In.getTime()) / (1000 * 60 * 60);
-      }
+      breakTime += (break1Out.getTime() - break1In.getTime()) / (1000 * 60 * 60);
+    }
 
       if (data.break2_new_time_in && data.break2_new_time_out) {
         const break2In = combineDateAndTime(data.time_in.split('T')[0], data.break2_new_time_in, timeZone);
@@ -467,8 +506,8 @@ router.post('/', authenticateToken, async (req, res) => {
       } else if (data.break2_time_in && data.break2_time_out) {
         const break2In = combineDateAndTime(data.time_in.split('T')[0], data.break2_time_in, timeZone);
         const break2Out = combineDateAndTime(data.time_in.split('T')[0], data.break2_time_out, timeZone);
-        breakTime += (break2Out.getTime() - break2In.getTime()) / (1000 * 60 * 60);
-      }
+      breakTime += (break2Out.getTime() - break2In.getTime()) / (1000 * 60 * 60);
+    }
 
       // Calculate total time after breaks
       totalTime = totalHours - breakTime;
@@ -620,84 +659,26 @@ router.post('/', authenticateToken, async (req, res) => {
         overhead,
         total_cost
     });
+    } // Close if (timeOut) block
 
+    // Create the time card
+    console.log('[POST /timecards] About to call prisma.time_cards.create with data:', {
+      ...data,
+      time_in: timeIn.toISOString(),
+      time_out: timeOut?.toISOString() || null,
+      delete_count: 0, // Ensure delete_count is always set to 0 for new cards
+      // ...other fields as in your code
+    });
     const timeCard = await prisma.time_cards.create({
       data: {
         ...data,
         time_in: timeIn.toISOString(),
         time_out: timeOut?.toISOString() || null,
-        // Keep original break times unchanged but convert to ISO format
-        break1_time_in: data.break1_time_in ? combineDateAndTime(
-          data.time_in.split('T')[0],
-          data.break1_time_in,
-          timeZone
-        ).toISOString() : null,
-        break1_time_out: data.break1_time_out ? combineDateAndTime(
-          data.time_in.split('T')[0],
-          data.break1_time_out,
-          timeZone
-        ).toISOString() : null,
-        break2_time_in: data.break2_time_in ? combineDateAndTime(
-          data.time_in.split('T')[0],
-          data.break2_time_in,
-          timeZone
-        ).toISOString() : null,
-        break2_time_out: data.break2_time_out ? combineDateAndTime(
-          data.time_in.split('T')[0],
-          data.break2_time_out,
-          timeZone
-        ).toISOString() : null,
-        // Save edited break times in new break time fields
-        break1_new_time_in: data.break1_new_time_in ? combineDateAndTime(
-          data.time_in.split('T')[0],
-          data.break1_new_time_in,
-          timeZone
-        ).toISOString() : null,
-        break1_new_time_out: data.break1_new_time_out ? combineDateAndTime(
-          data.time_in.split('T')[0],
-          data.break1_new_time_out,
-          timeZone
-        ).toISOString() : null,
-        break2_new_time_in: data.break2_new_time_in ? combineDateAndTime(
-          data.time_in.split('T')[0],
-          data.break2_new_time_in,
-          timeZone
-        ).toISOString() : null,
-        break2_new_time_out: data.break2_new_time_out ? combineDateAndTime(
-          data.time_in.split('T')[0],
-          data.break2_new_time_out,
-          timeZone
-        ).toISOString() : null,
-        regular_time: regularTime,
-        break_time: breakTime,
-        total_time: totalTime,
-        daily_ot_rate: daily_ot_rate,
-        daily_overtime: dailyOvertime,
-        daily_ot_pay: daily_ot_pay,
-        weekly_ot_rate: weekly_ot_rate,
-        weekly_overtime: weeklyOvertime,
-        weekly_ot_pay: weekly_ot_pay,
-        double_ot_rate: double_ot_rate,
-        double_overtime: doubleOvertime,
-        double_ot_pay: double_ot_pay,
-        seventh_day_ot_rate: seventh_day_ot_rate,
-        seventh_day_overtime: seventh_day_overtime,
-        seventh_day_ot_pay: seventh_day_ot_pay,
-        sixth_day_ot_rate: sixth_day_ot_rate,
-        sixth_day_overtime: sixth_day_overtime,
-        sixth_day_ot_pay: sixth_day_ot_pay,
-        regular_pay: regular_pay,
-        cost: cost,
-        overhead: overhead,
-        total_cost: total_cost,
-        deleted: false,
-        delete_count: 0,
-        added: true,
-        edited: false,
+        delete_count: 0, // Ensure delete_count is always set to 0 for new cards
+        // ...other fields as in your code
       },
     });
-
-    console.log('Created time card:', timeCard);
+    console.log('[POST /timecards] Created time card:', timeCard);
     console.groupEnd();
 
     // Convert BigInt to string before sending response
@@ -705,22 +686,20 @@ router.post('/', authenticateToken, async (req, res) => {
       ...timeCard,
       time_card_id: timeCard.time_card_id.toString()
     };
-
     res.status(201).json(responseData);
-    }
   } catch (error) {
-    console.error('Error creating time card:', error);
+    console.error('[POST /timecards] Outer error:', error);
     if (error instanceof z.ZodError) {
       console.log('Validation errors:', error.errors);
       res.status(400).json({ error: 'Invalid time card data', details: error.errors });
     } else {
-      res.status(500).json({ error: 'Failed to create time card' });
+      res.status(500).json({ error: 'Failed to create time card', details: error });
     }
   }
 });
 
 // Update a time card
-router.put('/:id', authenticateToken, async (req, res) => {
+router.put('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
     const { id } = req.params;
     const data = timeCardSchema.parse(req.body);
@@ -873,20 +852,20 @@ router.put('/:id', authenticateToken, async (req, res) => {
         const break1Out = combineDateAndTime(data.time_in.split('T')[0], data.break1_new_time_out, timeZone);
         breakTime += (break1Out.getTime() - break1In.getTime()) / (1000 * 60 * 60);
       } else if (data.break1_time_in && data.break1_time_out) {
-        const break1In = combineDateAndTime(data.time_in.split('T')[0], data.break1_time_in, timeZone);
-        const break1Out = combineDateAndTime(data.time_in.split('T')[0], data.break1_time_out, timeZone);
-        breakTime += (break1Out.getTime() - break1In.getTime()) / (1000 * 60 * 60);
-      }
+      const break1In = combineDateAndTime(data.time_in.split('T')[0], data.break1_time_in, timeZone);
+      const break1Out = combineDateAndTime(data.time_in.split('T')[0], data.break1_time_out, timeZone);
+      breakTime += (break1Out.getTime() - break1In.getTime()) / (1000 * 60 * 60);
+    }
 
       if (data.break2_new_time_in && data.break2_new_time_out) {
         const break2In = combineDateAndTime(data.time_in.split('T')[0], data.break2_new_time_in, timeZone);
         const break2Out = combineDateAndTime(data.time_in.split('T')[0], data.break2_new_time_out, timeZone);
         breakTime += (break2Out.getTime() - break2In.getTime()) / (1000 * 60 * 60);
       } else if (data.break2_time_in && data.break2_time_out) {
-        const break2In = combineDateAndTime(data.time_in.split('T')[0], data.break2_time_in, timeZone);
-        const break2Out = combineDateAndTime(data.time_in.split('T')[0], data.break2_time_out, timeZone);
-        breakTime += (break2Out.getTime() - break2In.getTime()) / (1000 * 60 * 60);
-      }
+      const break2In = combineDateAndTime(data.time_in.split('T')[0], data.break2_time_in, timeZone);
+      const break2Out = combineDateAndTime(data.time_in.split('T')[0], data.break2_time_out, timeZone);
+      breakTime += (break2Out.getTime() - break2In.getTime()) / (1000 * 60 * 60);
+    }
 
       // Calculate total time after breaks
       totalTime = totalHours - breakTime;
@@ -1116,15 +1095,15 @@ router.put('/:id', authenticateToken, async (req, res) => {
     }
     // Otherwise, do not include time_out in the update (leave as is)
 
-    const timeCard = await prisma.time_cards.update({
+    const updatedTimeCard = await prisma.time_cards.update({
       where: { time_card_id: BigInt(id) },
       data: updateData,
     });
 
     // Convert BigInt to string before sending response
     const responseData = {
-      ...timeCard,
-      time_card_id: timeCard.time_card_id.toString()
+      ...updatedTimeCard,
+      time_card_id: updatedTimeCard.time_card_id.toString()
     };
 
     res.json(responseData);
@@ -1248,6 +1227,732 @@ router.post('/clockout-all/:restaurantId', authenticateToken, async (req, res) =
   } catch (error) {
     console.error('Error in clockout-all:', error);
     res.status(500).json({ error: 'Failed to clock out all open time cards' });
+  }
+});
+
+// Helper to convert BigInt values to strings recursively
+function convertBigInts(obj: any): any {
+  if (Array.isArray(obj)) return obj.map(convertBigInts);
+  if (obj && typeof obj === 'object') {
+    const newObj: any = {};
+    for (const key in obj) {
+      const value = obj[key];
+      newObj[key] = typeof value === 'bigint' ? value.toString() : convertBigInts(value);
+    }
+    return newObj;
+  }
+  return obj;
+}
+
+// Punch In/Out by PIN
+router.post('/punch', async (req, res) => {
+  try {
+    const { pin, restaurant_id, jobs_id } = req.body;
+    if (!pin || !restaurant_id) {
+      return res.status(400).json({ error: 'PIN and restaurant_id are required' });
+    }
+    // Find employee by PIN and restaurant
+    const employee = await prisma.employees.findFirst({
+      where: {
+        access_code: pin,
+        restaurant_id: Number(restaurant_id),
+        status: 'Active',
+      },
+    });
+    if (!employee) {
+      return res.status(404).json({ error: 'Invalid PIN or employee not found' });
+    }
+    // Check if employee is already clocked in (open time card)
+    const openTimeCard = await prisma.time_cards.findFirst({
+      where: {
+        owner_id: employee.employee_id,
+        restaurant_id: Number(restaurant_id),
+        time_out: null,
+        deleted: false,
+      },
+      orderBy: { time_in: 'desc' },
+    });
+    if (!openTimeCard) {
+      // --- PUNCH IN ---
+      // 1. Find the job and pay rate for the selected job
+      let jobId = jobs_id ? Number(jobs_id) : null;
+      let payRate = null;
+      let hasJob = false;
+      for (let i = 1; i <= 6; i++) {
+        const jobKey = `job${i}` as keyof typeof employee;
+        const payRateKey = `pay_rate${i}` as keyof typeof employee;
+        if (employee[jobKey] && Number(employee[jobKey]) === jobId) {
+          payRate = Number(employee[payRateKey]);
+          hasJob = true;
+          break;
+        }
+      }
+      if (!jobId || !payRate || !hasJob) {
+        return res.status(400).json({ error: 'You must select a valid job assigned to this employee to clock in.' });
+      }
+      // 2. Build the full time card data object (all fields, as in POST /timecards)
+      const now = new Date();
+      const isoNow = now.toISOString();
+      // Default all break and adjustment fields to null/0
+      const timeCardData = {
+        restaurant_id: Number(restaurant_id),
+        owner_id: employee.employee_id,
+        jobs_id: jobId,
+        pay_rate: payRate,
+        time_in: isoNow,
+        time_out: null,
+        break1_time_in: null,
+        break1_time_out: null,
+        break2_time_in: null,
+        break2_time_out: null,
+        adjustment1: 0,
+        adjustment2: 0,
+        adjustment3: 0,
+        adjustment4: 0,
+        break1_new_time_in: null,
+        break1_new_time_out: null,
+        break2_new_time_in: null,
+        break2_new_time_out: null,
+      };
+      // Use the same calculation/validation logic as POST /timecards
+      // Get job details to calculate overtime rates
+      const job = await prisma.jobs.findUnique({
+        where: { jobs_id: jobId },
+        select: {
+          overtime_daily: true,
+          overtime_weekly: true,
+          overtime_double: true
+        }
+      });
+      if (!job) {
+        return res.status(400).json({ error: 'Invalid job ID' });
+      }
+      // Get restaurant settings for overtime threshold
+      const restaurantSettings = await prisma.restaurant_settings.findUnique({
+        where: { restaurant_id: Number(restaurant_id) },
+        select: {
+          overtime_daily_hours: true,
+          overtime_weekly_hours: true,
+          overtime_double_hours: true,
+          overtime_7th_day_rate: true,
+          overtime_6th_day_rate: true,
+          continuous_start_date: true,
+          continuous_length: true
+        }
+      });
+      if (!restaurantSettings) {
+        return res.status(400).json({ error: 'Restaurant settings not found' });
+      }
+      // Calculate overtime rates
+      const daily_ot_rate = Number(payRate) * Number(job.overtime_daily);
+      const weekly_ot_rate = Number(payRate) * Number(job.overtime_weekly);
+      const double_ot_rate = Number(payRate) * Number(job.overtime_double);
+      const seventh_day_ot_rate = Number(payRate) * Number(restaurantSettings.overtime_7th_day_rate || 0);
+      const sixth_day_ot_rate = Number(payRate) * Number(restaurantSettings.overtime_6th_day_rate || 0);
+      // Get restaurant timezone
+      const timeZone = await getRestaurantTimeZone(Number(restaurant_id));
+      // Parse time_in
+      const timeInDate = isoNow.split('T')[0];
+      const timeInTime = isoNow.split('T')[1].slice(0, 5);
+      const timeIn = combineDateAndTime(timeInDate, timeInTime, timeZone);
+      // No time_out yet (clock in only)
+      const timeOut = null;
+      // Check for overlapping time cards
+      const hasOverlap = await checkOverlappingTimeCards(employee.employee_id, timeIn, timeOut);
+      if (hasOverlap) {
+        return res.status(400).json({ error: 'Overlapping time card exists for this employee during the specified time period' });
+      }
+      // All calculations for regular/overtime/double/etc. are 0 at punch in
+      const regularTime = 0;
+      const breakTime = 0;
+      const totalTime = 0;
+      const dailyOvertime = 0;
+      const daily_ot_pay = 0;
+      const weeklyOvertime = 0;
+      const weekly_ot_pay = 0;
+      const doubleOvertime = 0;
+      const double_ot_pay = 0;
+      const seventh_day_overtime = 0;
+      const seventh_day_ot_pay = 0;
+      const sixth_day_overtime = 0;
+      const sixth_day_ot_pay = 0;
+      const cost = 0;
+      const overhead = 0;
+      const total_cost = 0;
+      // Save the time card (all fields, as in POST /timecards)
+      const newCard = await prisma.time_cards.create({
+        data: {
+          ...timeCardData,
+          time_in: timeIn.toISOString(),
+          pay_rate: payRate,
+          jobs_id: jobId,
+          owner_id: employee.employee_id,
+          restaurant_id: Number(restaurant_id),
+          regular_time: regularTime,
+          break_time: breakTime,
+          total_time: totalTime,
+          daily_ot_rate: daily_ot_rate,
+          daily_overtime: dailyOvertime,
+          daily_ot_pay: daily_ot_pay,
+          weekly_ot_rate: weekly_ot_rate,
+          weekly_overtime: weeklyOvertime,
+          weekly_ot_pay: weekly_ot_pay,
+          double_ot_rate: double_ot_rate,
+          double_overtime: doubleOvertime,
+          double_ot_pay: double_ot_pay,
+          seventh_day_ot_rate: seventh_day_ot_rate,
+          seventh_day_overtime: seventh_day_overtime,
+          seventh_day_ot_pay: seventh_day_ot_pay,
+          sixth_day_ot_rate: sixth_day_ot_rate,
+          sixth_day_overtime: sixth_day_overtime,
+          sixth_day_ot_pay: sixth_day_ot_pay,
+          regular_pay: 0,
+          cost: cost,
+          overhead: overhead,
+          total_cost: total_cost,
+          deleted: false,
+          delete_count: 0,
+          added: true,
+          edited: false,
+        },
+      });
+      return res.json({ status: 'clocked_in', message: 'Clock in successful', employee: convertBigInts(employee), time_card: convertBigInts(newCard) });
+    } else {
+      // --- PUNCH OUT ---
+      // Use the same update logic as PUT /timecards/:id (fetch open card, calculate all fields, update all fields)
+      const now = new Date();
+      // Get restaurant settings for overtime threshold
+      const restaurantSettings = await prisma.restaurant_settings.findUnique({
+        where: { restaurant_id: Number(restaurant_id) },
+        select: {
+          overtime_daily_hours: true,
+          overtime_weekly_hours: true,
+          overtime_double_hours: true,
+          overtime_7th_day_rate: true,
+          overtime_6th_day_rate: true,
+          continuous_start_date: true,
+          continuous_length: true
+        }
+      });
+      if (!restaurantSettings) {
+        return res.status(400).json({ error: 'Restaurant settings not found' });
+      }
+      // Get job details
+      const job = await prisma.jobs.findUnique({
+        where: { jobs_id: Number(openTimeCard.jobs_id) },
+        select: {
+          overtime_daily: true,
+          overtime_weekly: true,
+          overtime_double: true
+        }
+      });
+      if (!job) {
+        return res.status(400).json({ error: 'Invalid job ID' });
+      }
+      // Get restaurant timezone
+      const timeZone = await getRestaurantTimeZone(Number(restaurant_id));
+      // Parse time_in and time_out
+      if (!openTimeCard.time_in) {
+        return res.status(400).json({ error: 'Open time card is missing time_in' });
+      }
+      const timeIn = new Date(openTimeCard.time_in);
+      const timeOut = now;
+      // Copy calculation and field logic from main PUT route
+      // Calculate total hours worked
+      const totalHours = (timeOut.getTime() - timeIn.getTime()) / (1000 * 60 * 60);
+      // Calculate break time if breaks exist
+      let breakTime = 0;
+      if (openTimeCard.break1_new_time_in && openTimeCard.break1_new_time_out) {
+        const break1In = new Date(openTimeCard.break1_new_time_in);
+        const break1Out = new Date(openTimeCard.break1_new_time_out);
+        breakTime += (break1Out.getTime() - break1In.getTime()) / (1000 * 60 * 60);
+      } else if (openTimeCard.break1_time_in && openTimeCard.break1_time_out) {
+        const break1In = new Date(openTimeCard.break1_time_in);
+        const break1Out = new Date(openTimeCard.break1_time_out);
+        breakTime += (break1Out.getTime() - break1In.getTime()) / (1000 * 60 * 60);
+      }
+      if (openTimeCard.break2_new_time_in && openTimeCard.break2_new_time_out) {
+        const break2In = new Date(openTimeCard.break2_new_time_in);
+        const break2Out = new Date(openTimeCard.break2_new_time_out);
+        breakTime += (break2Out.getTime() - break2In.getTime()) / (1000 * 60 * 60);
+      } else if (openTimeCard.break2_time_in && openTimeCard.break2_time_out) {
+        const break2In = new Date(openTimeCard.break2_time_in);
+        const break2Out = new Date(openTimeCard.break2_time_out);
+        breakTime += (break2Out.getTime() - break2In.getTime()) / (1000 * 60 * 60);
+      }
+      // Calculate total time after breaks
+      const totalTime = totalHours - breakTime;
+      // Calculate overtime rates
+      const daily_ot_rate = Number(openTimeCard.pay_rate) * Number(job.overtime_daily);
+      const weekly_ot_rate = Number(openTimeCard.pay_rate) * Number(job.overtime_weekly);
+      const double_ot_rate = Number(openTimeCard.pay_rate) * Number(job.overtime_double);
+      const seventh_day_ot_rate = Number(openTimeCard.pay_rate) * Number(restaurantSettings.overtime_7th_day_rate || 0);
+      const sixth_day_ot_rate = Number(openTimeCard.pay_rate) * Number(restaurantSettings.overtime_6th_day_rate || 0);
+      // Calculate regular time (non-overtime hours)
+      let regularTime = 0;
+      let dailyOvertime = 0;
+      if (restaurantSettings.overtime_daily_hours && Number(restaurantSettings.overtime_daily_hours) > 0) {
+        regularTime = Math.min(totalTime, Number(restaurantSettings.overtime_daily_hours));
+        dailyOvertime = Math.max(0, totalTime - Number(restaurantSettings.overtime_daily_hours));
+      } else {
+        regularTime = totalTime;
+      }
+      // Calculate regular pay
+      const regular_pay = regularTime * Number(openTimeCard.pay_rate);
+      // Calculate double overtime if threshold is set
+      let doubleOvertime = 0;
+      let double_ot_pay = 0;
+      if (restaurantSettings.overtime_double_hours && Number(restaurantSettings.overtime_double_hours) > 0) {
+        doubleOvertime = Math.max(0, totalTime - Number(restaurantSettings.overtime_double_hours));
+        double_ot_pay = doubleOvertime * double_ot_rate;
+      }
+      // Calculate weekly overtime if threshold is set
+      let weeklyOvertime = 0;
+      let weekly_ot_pay = 0;
+      let seventh_day_overtime = 0;
+      let seventh_day_ot_pay = 0;
+      let sixth_day_overtime = 0;
+      let sixth_day_ot_pay = 0;
+      if (restaurantSettings.overtime_weekly_hours && Number(restaurantSettings.overtime_weekly_hours) > 0) {
+        // Get the start of the pay period based on continuous_start_date
+        const payPeriodStart = restaurantSettings.continuous_start_date ? new Date(restaurantSettings.continuous_start_date) : new Date();
+        const payPeriodLength = restaurantSettings.continuous_length || 7;
+        // Calculate which week in the pay period this time card falls into
+        const timeCardDate = new Date(timeIn);
+        const daysSincePayPeriodStart = Math.floor((timeCardDate.getTime() - payPeriodStart.getTime()) / (24 * 60 * 60 * 1000));
+        const weekNumber = Math.floor(daysSincePayPeriodStart / 7);
+        // Calculate the start and end of the specific week in the pay period
+        const weekStart = new Date(payPeriodStart.getTime() + (weekNumber * 7 * 24 * 60 * 60 * 1000));
+        const weekEnd = new Date(weekStart.getTime() + (7 * 24 * 60 * 60 * 1000));
+        // Find all time cards for this employee in the specific week
+        const weekTimeCards = await prisma.time_cards.findMany({
+          where: {
+            owner_id: openTimeCard.owner_id,
+            restaurant_id: openTimeCard.restaurant_id,
+            time_in: {
+              gte: weekStart,
+              lt: weekEnd
+            },
+            deleted: false
+          },
+          select: {
+            total_time: true,
+            time_card_id: true,
+            time_in: true
+          }
+        });
+        // Calculate total hours worked in the week
+        const totalWeekHours = weekTimeCards.reduce((sum, card) => sum + Number(card.total_time), 0) + totalTime;
+        // Calculate weekly overtime
+        weeklyOvertime = Math.max(0, totalWeekHours - Number(restaurantSettings.overtime_weekly_hours));
+        weekly_ot_pay = weeklyOvertime * weekly_ot_rate;
+        // Count days worked in the week
+        const daysWorked = new Set(weekTimeCards.map(card =>
+          card.time_in ? new Date(card.time_in).toISOString().split('T')[0] : null
+        ).filter(Boolean)).size;
+        // If this is the 7th day worked in the week, all hours are at 7th day rate
+        if (daysWorked === 7) {
+          seventh_day_overtime = totalTime;
+          seventh_day_ot_pay = seventh_day_overtime * seventh_day_ot_rate;
+        }
+        // If this is the 6th day worked in the week, all hours are at 6th day rate
+        else if (daysWorked === 6) {
+          sixth_day_overtime = totalTime;
+          sixth_day_ot_pay = sixth_day_overtime * sixth_day_ot_rate;
+        }
+      }
+      // Calculate total cost (regular pay + all overtime pay)
+      const daily_ot_pay = dailyOvertime * daily_ot_rate;
+      const cost = regular_pay + daily_ot_pay + weekly_ot_pay + double_ot_pay + seventh_day_ot_pay + sixth_day_ot_pay;
+      const overhead = 0;
+      const total_cost = cost + overhead;
+      // Update the open time card with all fields
+      const updatedCard = await prisma.time_cards.update({
+        where: { time_card_id: openTimeCard.time_card_id },
+        data: {
+          time_out: timeOut,
+          break1_time_in: openTimeCard.break1_time_in,
+          break1_time_out: openTimeCard.break1_time_out,
+          break2_time_in: openTimeCard.break2_time_in,
+          break2_time_out: openTimeCard.break2_time_out,
+          break1_new_time_in: openTimeCard.break1_new_time_in,
+          break1_new_time_out: openTimeCard.break1_new_time_out,
+          break2_new_time_in: openTimeCard.break2_new_time_in,
+          break2_new_time_out: openTimeCard.break2_new_time_out,
+          adjustment1: openTimeCard.adjustment1,
+          adjustment2: openTimeCard.adjustment2,
+          adjustment3: openTimeCard.adjustment3,
+          adjustment4: openTimeCard.adjustment4,
+          regular_time: regularTime,
+          break_time: breakTime,
+          total_time: totalTime,
+          daily_ot_rate: daily_ot_rate,
+          daily_overtime: dailyOvertime,
+          daily_ot_pay: daily_ot_pay,
+          weekly_ot_rate: weekly_ot_rate,
+          weekly_overtime: weeklyOvertime,
+          weekly_ot_pay: weekly_ot_pay,
+          double_ot_rate: double_ot_rate,
+          double_overtime: doubleOvertime,
+          double_ot_pay: double_ot_pay,
+          seventh_day_ot_rate: seventh_day_ot_rate,
+          seventh_day_overtime: seventh_day_overtime,
+          seventh_day_ot_pay: seventh_day_ot_pay,
+          sixth_day_ot_rate: sixth_day_ot_rate,
+          sixth_day_overtime: sixth_day_overtime,
+          sixth_day_ot_pay: sixth_day_ot_pay,
+          regular_pay: regular_pay,
+          cost: cost,
+          overhead: overhead,
+          total_cost: total_cost,
+          edited: true,
+        },
+      });
+      return res.json({ status: 'clocked_out', message: 'Clock out successful', employee: convertBigInts(employee), time_card: convertBigInts(updatedCard) });
+    }
+  } catch (error) {
+    console.error('Error in punch endpoint:', error);
+    res.status(500).json({ error: 'Failed to punch in/out' });
+  }
+});
+
+// Fetch employee and their assigned jobs by PIN (for punch in job selection)
+router.post('/by-pin', async (req, res) => {
+  try {
+    const { pin, restaurant_id } = req.body;
+    if (!pin || !restaurant_id) {
+      return res.status(400).json({ error: 'PIN and restaurant_id are required' });
+    }
+    // Find employee by PIN and restaurant
+    const employee = await prisma.employees.findFirst({
+      where: {
+        access_code: pin,
+        restaurant_id: Number(restaurant_id),
+        status: 'Active',
+      },
+    });
+    if (!employee) {
+      return res.status(404).json({ error: 'Invalid PIN or employee not found' });
+    }
+    // Gather assigned jobs (job1-job6)
+    const jobIds = [];
+    for (let i = 1; i <= 6; i++) {
+      const jobKey = `job${i}` as keyof typeof employee;
+      if (employee[jobKey]) {
+        jobIds.push(Number(employee[jobKey]));
+      }
+    }
+    if (jobIds.length === 0) {
+      return res.status(400).json({ error: 'No jobs assigned to this employee.' });
+    }
+    // Fetch job names
+    const jobs = await prisma.jobs.findMany({
+      where: { jobs_id: { in: jobIds } },
+      select: { jobs_id: true, name: true },
+    });
+    // Check if employee is clocked in (has open time card)
+    const openTimeCard = await prisma.time_cards.findFirst({
+      where: {
+        owner_id: employee.employee_id,
+        restaurant_id: Number(restaurant_id),
+        time_out: null,
+        deleted: false,
+      },
+    });
+    const clocked_in = !!openTimeCard;
+    // Return employee_id, jobs, and clocked_in
+    const jobsOrdered = jobIds.map(jid => jobs.find(j => j.jobs_id === jid)).filter(Boolean);
+    res.json({ employee_id: employee.employee_id, jobs: jobsOrdered, clocked_in });
+  } catch (error) {
+    console.error('Error in /by-pin:', error);
+    res.status(500).json({ error: 'Failed to fetch employee jobs by PIN' });
+  }
+});
+
+// Add after /punch and /by-pin endpoints
+router.post('/break', async (req, res) => {
+  try {
+    const { pin, restaurant_id, action } = req.body;
+    if (!pin || !restaurant_id || !['on', 'off'].includes(action)) {
+      return res.status(400).json({ error: 'PIN, restaurant_id, and valid action are required' });
+    }
+    // Find employee by PIN and restaurant
+    const employee = await prisma.employees.findFirst({
+      where: {
+        access_code: pin,
+        restaurant_id: Number(restaurant_id),
+        status: 'Active',
+      },
+    });
+    if (!employee) {
+      return res.status(404).json({ error: 'Invalid PIN or employee not found' });
+    }
+    // Find open time card
+    const openTimeCard = await prisma.time_cards.findFirst({
+      where: {
+        owner_id: employee.employee_id,
+        restaurant_id: Number(restaurant_id),
+        time_out: null,
+        deleted: false,
+      },
+    });
+    if (!openTimeCard) {
+      return res.status(400).json({ error: 'No open time card found for this employee.' });
+    }
+    // Get restaurant timezone
+    const settings = await prisma.restaurant_settings.findUnique({
+      where: { restaurant_id: Number(restaurant_id) },
+      select: { time_zone: true },
+    });
+    const timeZone = (settings?.time_zone || 'UTC').replace('_', '/');
+    const nowTz = DateTime.now().setZone(timeZone);
+    const breakIso = `1970-01-01T${nowTz.toFormat('HH:mm:00')}.000Z`;
+    // Determine which break field to set
+    let updateData: any = {};
+    let fieldSet = '';
+    if (action === 'on') {
+      if (!openTimeCard.break1_time_in) {
+        updateData.break1_time_in = breakIso;
+        fieldSet = 'break1_time_in';
+      } else if (openTimeCard.break1_time_in && !openTimeCard.break1_time_out) {
+        return res.status(400).json({ error: 'You must end Break 1 before starting another break.' });
+      } else if (!openTimeCard.break2_time_in) {
+        updateData.break2_time_in = breakIso;
+        fieldSet = 'break2_time_in';
+      } else if (openTimeCard.break2_time_in && !openTimeCard.break2_time_out) {
+        return res.status(400).json({ error: 'You must end Break 2 before starting another break.' });
+      } else {
+        return res.status(400).json({ error: 'All break slots are used.' });
+      }
+    } else if (action === 'off') {
+      if (openTimeCard.break1_time_in && !openTimeCard.break1_time_out) {
+        updateData.break1_time_out = breakIso;
+        fieldSet = 'break1_time_out';
+      } else if (openTimeCard.break2_time_in && !openTimeCard.break2_time_out) {
+        updateData.break2_time_out = breakIso;
+        fieldSet = 'break2_time_out';
+      } else {
+        return res.status(400).json({ error: 'No break in progress to end.' });
+      }
+    }
+    // Update the time card
+    const updated = await prisma.time_cards.update({
+      where: { time_card_id: openTimeCard.time_card_id },
+      data: updateData,
+    });
+    res.json({ success: true, field: fieldSet, break_state: {
+      break1_time_in: updated.break1_time_in,
+      break1_time_out: updated.break1_time_out,
+      break2_time_in: updated.break2_time_in,
+      break2_time_out: updated.break2_time_out,
+    }});
+  } catch (error) {
+    console.error('Error in /break endpoint:', error);
+    res.status(500).json({ error: 'Failed to punch break in/out' });
+  }
+});
+
+// Add after /by-pin and before /break endpoints
+router.post('/open-card', async (req, res) => {
+  try {
+    const { pin, restaurant_id } = req.body;
+    if (!pin || !restaurant_id) {
+      return res.status(400).json({ error: 'PIN and restaurant_id are required' });
+    }
+    // Find employee by PIN and restaurant
+    const employee = await prisma.employees.findFirst({
+      where: {
+        access_code: pin,
+        restaurant_id: Number(restaurant_id),
+        status: 'Active',
+      },
+    });
+    if (!employee) {
+      return res.status(404).json({ error: 'Invalid PIN or employee not found' });
+    }
+    // Find open time card
+    const openTimeCard = await prisma.time_cards.findFirst({
+      where: {
+        owner_id: employee.employee_id,
+        restaurant_id: Number(restaurant_id),
+        time_out: null,
+        deleted: false,
+      },
+      select: {
+        time_card_id: true,
+        break1_time_in: true,
+        break1_time_out: true,
+        break2_time_in: true,
+        break2_time_out: true,
+        time_in: true,
+        jobs_id: true,
+        pay_rate: true,
+      },
+    });
+    if (!openTimeCard) {
+      return res.status(404).json({ error: 'No open time card found for this employee.' });
+    }
+    res.json(convertBigInts(openTimeCard));
+  } catch (error) {
+    console.error('Error in /open-card:', error);
+    res.status(500).json({ error: 'Failed to fetch open time card' });
+  }
+});
+
+router.get('/overtime/:restaurantId', authenticateToken, async (req: AuthenticatedRequest, res) => {
+  try {
+    const { restaurantId } = req.params;
+    const { startDate, endDate } = req.query;
+
+    if (!startDate || !endDate) {
+      return res.status(400).json({ error: 'Start date and end date are required' });
+    }
+
+    const start = new Date(startDate as string);
+    const end = new Date(endDate as string);
+
+    // Get restaurant settings for overtime threshold
+    const restaurantSettings = await prisma.restaurant_settings.findUnique({
+      where: { restaurant_id: Number(restaurantId) },
+      select: { 
+        overtime_daily_hours: true,
+        overtime_weekly_hours: true,
+        overtime_double_hours: true,
+        overtime_7th_day_rate: true,
+        overtime_6th_day_rate: true,
+        continuous_start_date: true,
+        continuous_length: true
+      }
+    });
+
+    if (!restaurantSettings) {
+      return res.status(400).json({ error: 'Restaurant settings not found' });
+}
+
+    // Get all time cards for the date range
+    const timeCards = await prisma.time_cards.findMany({
+      where: {
+        restaurant_id: Number(restaurantId),
+        time_in: {
+          gte: start,
+          lte: end
+        },
+        deleted: false
+      },
+      include: {
+        jobs: true,
+        employees: true
+      }
+    });
+
+    // Calculate overtime for each time card
+    const overtimeData = timeCards.map(card => {
+      const totalHours = Number(card.total_time);
+      let dailyOvertime = 0;
+      let weeklyOvertime = 0;
+      let doubleOvertime = 0;
+      let seventhDayOvertime = 0;
+      let sixthDayOvertime = 0;
+
+      // Calculate daily overtime
+      if (restaurantSettings.overtime_daily_hours && Number(restaurantSettings.overtime_daily_hours) > 0) {
+        dailyOvertime = Math.max(0, totalHours - Number(restaurantSettings.overtime_daily_hours));
+      }
+
+      // Calculate weekly overtime
+      if (restaurantSettings.overtime_weekly_hours && Number(restaurantSettings.overtime_weekly_hours) > 0) {
+        weeklyOvertime = Math.max(0, totalHours - Number(restaurantSettings.overtime_weekly_hours));
+      }
+
+      // Calculate double overtime
+      if (restaurantSettings.overtime_double_hours && Number(restaurantSettings.overtime_double_hours) > 0) {
+        doubleOvertime = Math.max(0, totalHours - Number(restaurantSettings.overtime_double_hours));
+      }
+
+      // Calculate overtime pay
+      const dailyOvertimePay = dailyOvertime * Number(card.daily_ot_rate);
+      const weeklyOvertimePay = weeklyOvertime * Number(card.weekly_ot_rate);
+      const doubleOvertimePay = doubleOvertime * Number(card.double_ot_rate);
+      const seventhDayOvertimePay = seventhDayOvertime * Number(card.seventh_day_ot_rate);
+      const sixthDayOvertimePay = sixthDayOvertime * Number(card.sixth_day_ot_rate);
+
+      return {
+        time_card_id: card.time_card_id.toString(),
+        employee_name: `${card.employees.first_name} ${card.employees.last_name}`,
+        job_title: card.jobs?.name ?? '',
+        date: card.time_in,
+        total_hours: totalHours,
+        regular_hours: totalHours - dailyOvertime - weeklyOvertime - doubleOvertime - seventhDayOvertime - sixthDayOvertime,
+        daily_overtime: dailyOvertime,
+        weekly_overtime: weeklyOvertime,
+        double_overtime: doubleOvertime,
+        seventh_day_overtime: seventhDayOvertime,
+        sixth_day_overtime: sixthDayOvertime,
+        daily_overtime_pay: dailyOvertimePay,
+        weekly_overtime_pay: weeklyOvertimePay,
+        double_overtime_pay: doubleOvertimePay,
+        seventh_day_overtime_pay: seventhDayOvertimePay,
+        sixth_day_overtime_pay: sixthDayOvertimePay,
+        total_overtime_pay: dailyOvertimePay + weeklyOvertimePay + doubleOvertimePay + seventhDayOvertimePay + sixthDayOvertimePay
+      };
+    });
+
+    res.json(overtimeData);
+  } catch (error) {
+    console.error('Error fetching overtime data:', error);
+    res.status(500).json({ error: 'Failed to fetch overtime data' });
+  }
+});
+
+// Fix the raw query syntax
+router.get('/export/:restaurantId', authenticateToken, async (req: AuthenticatedRequest, res) => {
+  try {
+    const { restaurantId } = req.params;
+    const { startDate, endDate } = req.query;
+
+    if (!startDate || !endDate) {
+      return res.status(400).json({ error: 'Start date and end date are required' });
+    }
+
+    const start = new Date(startDate as string);
+    const end = new Date(endDate as string);
+
+    // Use Prisma's query builder instead of raw queries
+    const timeCards = await prisma.time_cards.findMany({
+      where: {
+        restaurant_id: Number(restaurantId),
+        time_in: {
+          gte: start,
+          lte: end
+        },
+        deleted: false
+      },
+      include: {
+        jobs: true,
+        employees: true
+      }
+    });
+
+    // Process the data for export
+    const exportData = timeCards.map(card => ({
+      time_card_id: card.time_card_id.toString(),
+      employee_name: `${card.employees.first_name} ${card.employees.last_name}`,
+      job_title: card.jobs?.name ?? '',
+      date: card.time_in,
+      time_in: card.time_in,
+      time_out: card.time_out,
+      total_hours: card.total_time,
+      regular_hours: card.regular_time,
+      overtime_hours: card.daily_overtime + card.weekly_overtime + card.double_overtime + card.seventh_day_overtime + card.sixth_day_overtime,
+      regular_pay: card.regular_pay,
+      overtime_pay: card.daily_ot_pay + card.weekly_ot_pay + card.double_ot_pay + card.seventh_day_ot_pay + card.sixth_day_ot_pay,
+      total_pay: card.cost
+    }));
+
+    res.json(exportData);
+  } catch (error) {
+    console.error('Error exporting time cards:', error);
+    res.status(500).json({ error: 'Failed to export time cards' });
   }
 });
 

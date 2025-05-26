@@ -50,6 +50,12 @@
    - Employee termination tracking
    - Termination reporting
 
+8. **Punch In/Out (Planned)**
+   - Punch In/Out page with number pin pad for employees
+   - PIN-based clock in/out
+   - Backend API for PIN authentication and time card creation/updating
+   - Follows the same structure and UI patterns as other dashboard pages
+
 ### Recent Improvements
 1. **UI Enhancements**
    - Implemented compact, scrollable layouts for Skills and Termination Reasons forms
@@ -82,6 +88,7 @@ All dashboard pages are functional and working:
 6. Termination Reasons Page (with improved UI)
 7. Jobs Page
 8. Employees Page
+9. Punch In/Out Page (Planned)
 
 ### Current Focus
 - Maintaining stable functionality
@@ -132,6 +139,8 @@ All dashboard pages are functional and working:
    - Code refactoring
    - UI/UX enhancements
    - Error handling improvements
+
+4. Implement Punch In/Out page and backend PIN-based clock in/out (follows same structure as other dashboard pages)
 
 ### Technical Debt
 1. **Code Organization**

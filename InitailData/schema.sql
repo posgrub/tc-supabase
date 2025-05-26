@@ -412,6 +412,16 @@ CREATE TABLE time_cards (
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE time_card_logs (
+    log_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    time_card_id BIGINT REFERENCES time_cards(time_card_id),
+    restaurant_id INT NOT NULL REFERENCES restaurants(restaurant_id),
+    owner_id INT REFERENCES employees(employee_id),
+    action_type VARCHAR(50) NOT NULL, -- 'CLOCK_IN', 'SAVE', 'EDIT'
+    action_details JSONB, -- Store additional details about the action
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    created_by INT REFERENCES employees(employee_id)
+);
 
 -- ========================================================================
 -- 3. FUNCTION & TRIGGER FOR DEFAULT DATA POPULATION

@@ -62,6 +62,8 @@
    - Frontend component tests
    - End-to-end testing
 
+4. Add Punch In/Out page with number pin pad for employee clock in/out
+
 ### Known Issues
 - Need to implement proper session management
 - Frontend dependencies need to be installed
@@ -89,6 +91,7 @@
 - [ ] Remaining API routes
 - [ ] Comprehensive input validation
 - [ ] Logging system
+- [ ] API for employee clock in/out by PIN (Punch In/Out)
 
 ### Frontend
 - [x] Next.js setup
@@ -101,6 +104,7 @@
 - [x] Protected routes
 - [ ] Dashboard layout
 - [ ] Time clock module components
+- [ ] Punch In/Out page with number pin pad
 - [ ] Global state management
 
 ### Testing
