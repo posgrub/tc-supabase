@@ -92,7 +92,6 @@ model users {
   created_at      DateTime  @default(now())
   updated_at      DateTime  @updatedAt
   user_restaurant_access user_restaurant_access[]
-  time_cards      time_cards[]
 
   @@map("users")
 }
@@ -185,7 +184,6 @@ model labor_groups {
   restaurant_id     Int
   restaurant        restaurants @relation(fields: [restaurant_id], references: [restaurant_id])
   name              String
-  time_cards        time_cards[]
   jobs              jobs[]
 
   @@unique([restaurant_id, labor_group_number])
@@ -218,18 +216,16 @@ model termination_reasons {
 }
 
 model jobs {
-  jobs_id                     Int       @id @default(autoincrement())
-  job_number                  Int       @default(1)
-  restaurant_id               Int
-  restaurant                  restaurants @relation(fields: [restaurant_id], references: [restaurant_id])
-  labor_group_id              Int
-  labor_group                 labor_groups @relation(fields: [labor_group_id], references: [id])
-  name                        String
-  external_id                 String    @default("")
-  is_active                   Boolean   @default(false)
-  overtime_daily              Decimal   @default(0) @db.Decimal(5,2)
-  overtime_double             Decimal   @default(0) @db.Decimal(5,2)
-  overtime_weekly             Decimal   @default(0) @db.Decimal(5,2)
+  jobs_id             Int    @id @default(autoincrement())
+  job_number          Int    @default(1)
+  restaurant_id       Int
+  labor_group_number  Int
+  name                String
+  external_id         String    @default("")
+  is_active           Boolean   @default(false)
+  overtime_daily      Decimal   @default(0) @db.Decimal(5,2)
+  overtime_double     Decimal   @default(0) @db.Decimal(5,2)
+  overtime_weekly     Decimal   @default(0) @db.Decimal(5,2)
   overtime_consecutive_day_overtime Boolean @default(false)
   overtime_warning_hours      Int       @default(0)
   grace_periods_early_in      Int       @default(0)
@@ -244,13 +240,15 @@ model jobs {
   break2_after                Int       @default(0)
   is_admin                    Boolean   @default(false)
   is_employee                 Boolean   @default(false)
-  employees_job1              employees[] @relation("job1")
-  employees_job2              employees[] @relation("job2")
-  employees_job3              employees[] @relation("job3")
-  employees_job4              employees[] @relation("job4")
-  employees_job5              employees[] @relation("job5")
-  employees_job6              employees[] @relation("job6")
-  time_cards                  time_cards[]
+  restaurant          restaurants @relation(fields: [restaurant_id], references: [restaurant_id])
+  labor_group         labor_groups @relation(fields: [restaurant_id, labor_group_number], references: [restaurant_id, labor_group_number])
+  employees_job1      employees[] @relation("job1")
+  employees_job2      employees[] @relation("job2")
+  employees_job3      employees[] @relation("job3")
+  employees_job4      employees[] @relation("job4")
+  employees_job5      employees[] @relation("job5")
+  employees_job6      employees[] @relation("job6")
+  timeCards           time_cards[] @relation("timeCardJob")
 
   @@unique([restaurant_id, job_number])
   @@map("jobs")
@@ -263,7 +261,7 @@ model employees {
   first_name         String
   last_name          String
   nickname           String
-  access_code        String?   @unique @db.VarChar(4) @pattern("^[0-9]{4}$")
+  access_code        String?   @unique @db.VarChar(4)
   id1                String    @default("")
   id2                String    @default("")
   address            String    @default("")
@@ -340,7 +338,8 @@ model time_cards {
   time_card_id     BigInt    @id @default(autoincrement())
   restaurant_id    Int
   owner_id         Int?
-  jobs_id          Int?
+  jobs_id          Int
+  jobs             jobs @relation("timeCardJob", fields: [jobs_id], references: [jobs_id])
   pay_rate         Decimal?  @db.Decimal(10, 2)
   deleted          Boolean   @default(false)
   delete_count     Int?
@@ -389,7 +388,6 @@ model time_cards {
 
   restaurant       restaurants @relation(fields: [restaurant_id], references: [restaurant_id])
   owner            employees? @relation(fields: [owner_id], references: [employee_id])
-  job              jobs? @relation(fields: [jobs_id], references: [jobs_id])
 
   @@map("time_cards")
 }

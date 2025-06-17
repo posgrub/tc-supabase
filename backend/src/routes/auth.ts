@@ -88,19 +88,30 @@ const registerHandler: RequestHandler<{}, any, RegisterRequest> = async (req, re
 
     // Step 6: Create user restaurant access
     console.log('Step 6: Creating user restaurant access...');
-    const userAccess = await prisma.user_restaurant_access.create({
-      data: {
+    const existingAccess = await prisma.user_restaurant_access.findFirst({
+      where: {
         user_id: user.id,
-        restaurant_id: restaurant.restaurant_id,
-        can_edit_users: true,
-        can_edit_labor: true,
-        can_edit_settings: true,
-        can_edit_skills: true,
-        can_edit_termination_reasons: true,
-        can_edit_time_cards: true,
-        can_edit_employees: true
+        restaurant_id: restaurant.restaurant_id
       }
     });
+    let userAccess;
+    if (!existingAccess) {
+      userAccess = await prisma.user_restaurant_access.create({
+        data: {
+          user_id: user.id,
+          restaurant_id: restaurant.restaurant_id,
+          can_edit_users: true,
+          can_edit_labor: true,
+          can_edit_settings: true,
+          can_edit_skills: true,
+          can_edit_termination_reasons: true,
+          can_edit_time_cards: true,
+          can_edit_employees: true
+        }
+      });
+    } else {
+      userAccess = existingAccess;
+    }
 
     // Generate JWT token
     const token = jwt.sign(
@@ -120,13 +131,24 @@ const registerHandler: RequestHandler<{}, any, RegisterRequest> = async (req, re
         address: user.address,
         phone: user.phone,
         is_super_admin: user.is_super_admin,
-        company_id: user.company_id
+        company_id: user.company_id ? user.company_id.toString() : null
       },
       restaurant: {
-        restaurant_id: restaurant.restaurant_id,
+        restaurant_id: restaurant.restaurant_id.toString(),
         restaurant_name: restaurant.restaurant_name
       },
-      userAccess
+      userAccess: userAccess ? {
+        access_id: userAccess.access_id.toString(),
+        user_id: userAccess.user_id.toString(),
+        restaurant_id: userAccess.restaurant_id.toString(),
+        can_edit_users: userAccess.can_edit_users,
+        can_edit_labor: userAccess.can_edit_labor,
+        can_edit_settings: userAccess.can_edit_settings,
+        can_edit_skills: userAccess.can_edit_skills,
+        can_edit_termination_reasons: userAccess.can_edit_termination_reasons,
+        can_edit_time_cards: userAccess.can_edit_time_cards,
+        can_edit_employees: userAccess.can_edit_employees
+      } : null
     });
   } catch (error) {
     console.error('Registration error:', error);

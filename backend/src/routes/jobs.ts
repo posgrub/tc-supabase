@@ -74,7 +74,7 @@ router.get('/:restaurantId', authMiddleware, async (req: Request, res: Response)
       ...job,
       jobs_id: job.jobs_id.toString(),
       restaurant_id: job.restaurant_id.toString(),
-      labor_group_id: job.labor_group_id.toString()
+      labor_group_number: job.labor_group_number.toString()
     }));
 
     res.json(serializedJobs);
@@ -96,7 +96,7 @@ router.put('/:restaurantId', authMiddleware, async (req: Request, res: Response)
     const {
       jobs_id,
       job_number,
-      labor_group_id,
+      labor_group_number,
       name,
       external_id,
       is_active,
@@ -182,7 +182,7 @@ router.put('/:restaurantId', authMiddleware, async (req: Request, res: Response)
       where: { jobs_id: parseInt(jobs_id) },
       data: {
         job_number: parseInt(job_number),
-        labor_group_id: parseInt(labor_group_id),
+        labor_group_number: parseInt(labor_group_number),
         name,
         external_id,
         is_active,
@@ -211,7 +211,7 @@ router.put('/:restaurantId', authMiddleware, async (req: Request, res: Response)
       ...updatedJob,
       jobs_id: updatedJob.jobs_id.toString(),
       restaurant_id: updatedJob.restaurant_id.toString(),
-      labor_group_id: updatedJob.labor_group_id.toString()
+      labor_group_number: updatedJob.labor_group_number.toString()
     };
 
     res.json(serializedJob);

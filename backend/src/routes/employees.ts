@@ -411,36 +411,50 @@ const convertToSkillLevel = (level: string): skill_level => {
 
   // Handle "LEVEL_X" format
   if (level?.startsWith('LEVEL_')) {
-    return level as skill_level;
+    const num = level.replace('LEVEL_', '');
+    switch (num) {
+      case '0': return 'Zero';
+      case '1': return 'One';
+      case '2': return 'Two';
+      case '3': return 'Three';
+      case '4': return 'Four';
+      case '5': return 'Five';
+      case '6': return 'Six';
+      case '7': return 'Seven';
+      case '8': return 'Eight';
+      case '9': return 'Nine';
+      case '10': return 'Ten';
+      default: return 'Zero';
+    }
   }
 
   // Create a mapping object
   const skillLevelMap: { [key: string]: skill_level } = {
-    'Zero': 'LEVEL_0' as skill_level,
-    'One': 'LEVEL_1' as skill_level,
-    'Two': 'LEVEL_2' as skill_level,
-    'Three': 'LEVEL_3' as skill_level,
-    'Four': 'LEVEL_4' as skill_level,
-    'Five': 'LEVEL_5' as skill_level,
-    'Six': 'LEVEL_6' as skill_level,
-    'Seven': 'LEVEL_7' as skill_level,
-    'Eight': 'LEVEL_8' as skill_level,
-    'Nine': 'LEVEL_9' as skill_level,
-    'Ten': 'LEVEL_10' as skill_level,
-    '0': 'LEVEL_0' as skill_level,
-    '1': 'LEVEL_1' as skill_level,
-    '2': 'LEVEL_2' as skill_level,
-    '3': 'LEVEL_3' as skill_level,
-    '4': 'LEVEL_4' as skill_level,
-    '5': 'LEVEL_5' as skill_level,
-    '6': 'LEVEL_6' as skill_level,
-    '7': 'LEVEL_7' as skill_level,
-    '8': 'LEVEL_8' as skill_level,
-    '9': 'LEVEL_9' as skill_level,
-    '10': 'LEVEL_10' as skill_level,
+    'Zero': 'Zero',
+    'One': 'One',
+    'Two': 'Two',
+    'Three': 'Three',
+    'Four': 'Four',
+    'Five': 'Five',
+    'Six': 'Six',
+    'Seven': 'Seven',
+    'Eight': 'Eight',
+    'Nine': 'Nine',
+    'Ten': 'Ten',
+    '0': 'Zero',
+    '1': 'One',
+    '2': 'Two',
+    '3': 'Three',
+    '4': 'Four',
+    '5': 'Five',
+    '6': 'Six',
+    '7': 'Seven',
+    '8': 'Eight',
+    '9': 'Nine',
+    '10': 'Ten',
   };
 
-  const result = skillLevelMap[level] || 'LEVEL_0' as skill_level;
+  const result = skillLevelMap[level] || 'Zero';
   console.log('Converted to:', result); // Add logging
   return result;
 };

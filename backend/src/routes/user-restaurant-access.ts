@@ -42,17 +42,17 @@ router.get('/', authMiddleware, async (req: Request, res: Response) => {
     // Get all user restaurant access records for the company using Prisma ORM
     const accessList = await prisma.user_restaurant_access.findMany({
       where: {
-        restaurants: {
+        restaurant: {
           company_id: companyId
         }
       },
       include: {
-        users: {
+        user: {
           select: {
             user_email: true
           }
         },
-        restaurants: {
+        restaurant: {
           select: {
             restaurant_name: true
           }
@@ -93,12 +93,12 @@ router.put('/:id', authMiddleware, async (req: Request, res: Response) => {
       where: { access_id: parseInt(id) },
       data: permissions,
       include: {
-        users: {
+        user: {
           select: {
             user_email: true
           }
         },
-        restaurants: {
+        restaurant: {
           select: {
             restaurant_name: true
           }
@@ -174,12 +174,12 @@ router.post('/', authMiddleware, async (req: Request, res: Response) => {
         can_edit_employees: true
       },
       include: {
-        users: {
+        user: {
           select: {
             user_email: true
           }
         },
-        restaurants: {
+        restaurant: {
           select: {
             restaurant_name: true
           }
