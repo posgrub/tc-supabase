@@ -149,6 +149,22 @@ This document outlines all the working pages in the application, from users to e
   - Success/failure notifications
   - Secure PIN entry
 
+### 13. Payroll Reports Page (`/dashboard/payroll-reports`)
+- **Location**: `frontend/pages/dashboard/payroll-reports.tsx`
+- **Backend Routes**: `backend/routes/timecards.ts` (for payroll data export and summary)
+- **Purpose**: Generate and export payroll reports for a selected date range, by employee, job, or department.
+- **Key Components**:
+  - `ProtectedRoute` - Authentication wrapper
+  - `PayrollReportsForm` - Payroll report generation and export
+  - `Card` - UI container
+- **Features**:
+  - Select date range for payroll
+  - Filter by employee, job, or department
+  - View payroll summary (hours, pay, overtime)
+  - Export payroll data to CSV/Excel
+  - Downloadable reports
+  - Print-friendly summary
+
 ## Backend Structure
 The backend follows a RESTful API architecture with the following structure:
 ```

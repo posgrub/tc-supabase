@@ -40,6 +40,7 @@ my-Clock-In-Out-app/
 │   │       ├── user-restaurant-settings.tsx
 │   │       ├── general-settings.tsx   # Put Company Name Here
 │   │       ├── punch-in-out.tsx      # Punch In/Out page with pin pad for clocking in/out
+│   │       ├── payroll-reports.tsx   # Payroll Reports page for payroll summaries and exports
 │   ├── components/           # Reusable UI components (NavBar, Layout, Forms)
 │   │   ├── restaurant/PinPad.tsx   # Reusable pin pad component for entering PINs
 │   ├── context/              # Auth and app-wide context

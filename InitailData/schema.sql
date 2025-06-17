@@ -100,9 +100,9 @@ CREATE TABLE restaurant_settings (
     id1_mandatory BOOLEAN NOT NULL DEFAULT FALSE,
     id2_mandatory BOOLEAN NOT NULL DEFAULT FALSE,
     minimum_wage NUMERIC(5,2) DEFAULT 0.00,
-    automatic_clock_out TIME(0) CHECK (automatic_clock_out BETWEEN '00:00:00' AND '23:59:59'),
+    automatic_clock_out TIME(0) DEFAULT '09:00:00' CHECK (automatic_clock_out BETWEEN '00:00:00' AND '23:59:59'),
     payroll_type payroll_type NOT NULL DEFAULT 'Continuous',
-    continuous_start_date TIMESTAMP WITH TIME ZONE,
+    continuous_start_date TIMESTAMP WITH TIME ZONE DEFAULT '2001-01-01 00:00:00-06',
     continuous_length INT CHECK (continuous_length BETWEEN 1 AND 999) DEFAULT 7,
     bi_monthly_start_date INT CHECK (bi_monthly_start_date BETWEEN 1 AND 28) DEFAULT 1,
     bi_monthly_end_date INT CHECK (bi_monthly_end_date BETWEEN 1 AND 28) DEFAULT 1,
@@ -174,7 +174,7 @@ CREATE TABLE jobs (
     jobs_id SERIAL PRIMARY KEY,
     job_number SMALLINT CHECK (job_number BETWEEN 1 AND 64),
     restaurant_id INT NOT NULL REFERENCES restaurants(restaurant_id),
-    labor_group_id INT NOT NULL REFERENCES labor_groups(id),
+    labor_group_number SMALLINT CHECK (labor_group_number BETWEEN 1 AND 20),
     name TEXT NOT NULL,
     external_id TEXT NOT NULL DEFAULT '',
     is_active BOOLEAN NOT NULL DEFAULT FALSE,
@@ -195,7 +195,9 @@ CREATE TABLE jobs (
     break2_after INT CHECK (break2_after BETWEEN 0 AND 999) DEFAULT 0,
     is_admin BOOLEAN NOT NULL DEFAULT FALSE,
     is_employee BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (restaurant_id, job_number)
+    UNIQUE (restaurant_id, job_number),
+    FOREIGN KEY (restaurant_id, labor_group_number)
+      REFERENCES labor_groups(restaurant_id, labor_group_number)
 );
 
 
@@ -478,7 +480,7 @@ BEGIN
 
     -- Insert default jobs
     INSERT INTO jobs (
-        job_number, restaurant_id, labor_group_id, name, external_id, is_active,
+        job_number, restaurant_id, labor_group_number, name, external_id, is_active,
         overtime_daily, overtime_double, overtime_weekly, overtime_consecutive_day_overtime,
         grace_periods_early_in, grace_periods_early_out, grace_periods_late_in, grace_periods_late_out,
         break1_duration, break2_duration, break1_required, break2_required, break1_after, break2_after,
@@ -491,13 +493,13 @@ BEGIN
 
     FOR i IN 4..64 LOOP
         INSERT INTO jobs (
-            job_number, restaurant_id, labor_group_id, name, external_id, is_active,
+            job_number, restaurant_id, labor_group_number, name, external_id, is_active,
             overtime_daily, overtime_double, overtime_weekly, overtime_consecutive_day_overtime,
             grace_periods_early_in, grace_periods_early_out, grace_periods_late_in, grace_periods_late_out,
             break1_duration, break2_duration, break1_required, break2_required, break1_after, break2_after,
             is_admin, is_employee
         ) VALUES (
-            i, _restaurant_id, (i % 20) + 1, 'Job ' || i, '', TRUE,
+            i, _restaurant_id, ((i - 1) % 20) + 1, 'Job ' || i, '', TRUE,
             0, 0, 0, FALSE,
             0, 0, 0, 0,
             0, 0, 0, 0, 0, 0,

@@ -35,7 +35,7 @@ The system supports:
 - JWT token-based authentication
 - Protected routes
 
-### Dashboard Modules (11)
+### Dashboard Modules (12)
 Once logged in and restaurant is associated:
 
 1. Users 🚧
@@ -83,6 +83,11 @@ Once logged in and restaurant is associated:
     - Allows employees to clock in and out using a PIN pad interface.
     - Backend API for PIN authentication and time card creation/updating.
     - Follows the same structure and UI patterns as other dashboard pages.
+
+12. Payroll Reports 🚧
+   - Status: Not started
+   - TODO: Implement payroll reporting, export, and summary features
+   - Allows admins to generate payroll reports for a selected date range, by employee, job, or department. Includes export to CSV/Excel and summary statistics.
 
 ---
 
@@ -144,6 +149,7 @@ y-Clock-In-Out-app/
 │   │       ├── punch-in-out.tsx # Punch In/Out page
 │   │       ├── user-restaurant-settings.tsx # User Restaurant Access
 │   │       └── general-settings.tsx # General Settings: Company Settings
+│   │       └── payroll-reports.tsx # Payroll Reports Page
 │   ├── components/           # Reusable UI components
 │   │   ├── auth/            # Authentication components
 │   │   ├── layout/          # Layout components
