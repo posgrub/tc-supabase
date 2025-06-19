@@ -76,7 +76,7 @@ cron.schedule('*/3 * * * *', async () => {
       if (isTimeToClockOut(now, autoClockOut)) {
         console.log(`[AutoClockout] Attempting clock-out for restaurant ${r.restaurant_id} at ${now} (${timeZone})`);
         try {
-          const res = await axios.post(`http://localhost:3001/timecards/clockout-all/${r.restaurant_id}`, {}, {
+          const res = await axios.post(`http://localhost:3000/timecards/clockout-all/${r.restaurant_id}`, {}, {
             headers: { Authorization: `Bearer ${getToken()}` }
           });
           console.log(`[AutoClockout] Success for restaurant ${r.restaurant_id}:`, res.data);

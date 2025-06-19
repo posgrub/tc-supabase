@@ -92,6 +92,7 @@ model users {
   created_at      DateTime  @default(now())
   updated_at      DateTime  @updatedAt
   user_restaurant_access user_restaurant_access[]
+  time_card_logs_created time_card_logs[]
 
   @@map("users")
 }
@@ -121,6 +122,7 @@ model restaurants {
   termination_reasons termination_reasons[]
   restaurant_settings restaurant_settings?
   time_cards      time_cards[]
+  time_card_logs  time_card_logs[]
 
   @@map("restaurants")
 }
@@ -329,6 +331,8 @@ model employees {
   created_at         DateTime  @default(now())
   updated_at         DateTime  @updatedAt
   time_cards         time_cards[]
+  time_card_logs_owner time_card_logs[] @relation("timeCardOwner")
+  time_card_logs_created time_card_logs[] @relation("timeCardLogEmployee")
 
   @@unique([restaurant_id, access_code])
   @@map("employees")
@@ -385,9 +389,32 @@ model time_cards {
   adjustment4       Decimal? @db.Decimal(10, 2)
   created_at       DateTime @default(now())
   updated_at       DateTime @updatedAt
+  time_card_logs   time_card_logs[]
 
   restaurant       restaurants @relation(fields: [restaurant_id], references: [restaurant_id])
   owner            employees? @relation(fields: [owner_id], references: [employee_id])
 
   @@map("time_cards")
+}
+
+model time_card_logs {
+  log_id           BigInt    @id @default(autoincrement())
+  time_card_id     BigInt?
+  restaurant_id    Int
+  owner_id         Int?      // Employee who owns the time card
+  action_type      String    // 'CLOCK_IN', 'CLOCK_OUT', 'BREAK_START', 'BREAK_END', 'EDIT', 'DELETE', 'RESTORE', 'ADJUSTMENT'
+  action_details   Json?     // Store additional details about the action
+  created_at       DateTime  @default(now())
+  created_by_employee Int?   // Employee who performed the action (if applicable)
+  created_by_user  BigInt?   // User who performed the action (if applicable)
+  ip_address       String?   // IP address of the person who performed the action
+  user_agent       String?   // Browser/device info
+
+  restaurant       restaurants @relation(fields: [restaurant_id], references: [restaurant_id])
+  time_card        time_cards? @relation(fields: [time_card_id], references: [time_card_id])
+  owner            employees? @relation("timeCardOwner", fields: [owner_id], references: [employee_id])
+  created_by_emp   employees? @relation("timeCardLogEmployee", fields: [created_by_employee], references: [employee_id])
+  created_by_usr   users? @relation(fields: [created_by_user], references: [id])
+
+  @@map("time_card_logs")
 }

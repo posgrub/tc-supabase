@@ -419,10 +419,13 @@ CREATE TABLE time_card_logs (
     time_card_id BIGINT REFERENCES time_cards(time_card_id),
     restaurant_id INT NOT NULL REFERENCES restaurants(restaurant_id),
     owner_id INT REFERENCES employees(employee_id),
-    action_type VARCHAR(50) NOT NULL, -- 'CLOCK_IN', 'SAVE', 'EDIT'
+    action_type VARCHAR(50) NOT NULL, -- 'CLOCK_IN', 'CLOCK_OUT', 'BREAK_START', 'BREAK_END', 'EDIT', 'DELETE', 'RESTORE', 'ADJUSTMENT'
     action_details JSONB, -- Store additional details about the action
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    created_by INT REFERENCES employees(employee_id)
+    created_by_employee INT REFERENCES employees(employee_id), -- Employee who performed the action (if applicable)
+    created_by_user BIGINT REFERENCES users(id), -- User who performed the action (if applicable)
+    ip_address VARCHAR(45), -- IP address of the person who performed the action
+    user_agent TEXT -- Browser/device info
 );
 
 -- ========================================================================

@@ -5,6 +5,7 @@ export interface AuthenticatedRequest extends Request {
   user?: {
     userId: string;
     companyId: string;
+    user_email?: string;
     is_super_admin?: boolean;
   };
 }
@@ -24,10 +25,11 @@ export const authenticateToken = (
   }
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as { userId: string; companyId: string; is_super_admin?: boolean };
+    const decoded = jwt.verify(token, JWT_SECRET) as { userId: string; companyId: string; user_email?: string; is_super_admin?: boolean };
     req.user = {
       userId: decoded.userId,
       companyId: decoded.companyId,
+      user_email: decoded.user_email,
       is_super_admin: decoded.is_super_admin
     };
     next();

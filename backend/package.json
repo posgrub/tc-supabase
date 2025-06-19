@@ -7,7 +7,12 @@
     "start": "node dist/server.js",
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
     "build": "tsc",
-    "test": "jest"
+    "test": "jest",
+    "db:migrate": "prisma migrate deploy",
+    "db:post-migrate": "node scripts/run-post-migration.js",
+    "db:setup": "npm run db:migrate && npm run db:post-migrate",
+    "db:reset": "prisma migrate reset --force",
+    "db:seed": "prisma db seed"
   },
   "dependencies": {
     "@prisma/client": "^5.10.0",

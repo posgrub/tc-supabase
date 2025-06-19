@@ -30,7 +30,7 @@ async function scheduleAllRestaurants() {
       async () => {
         try {
           await axios.post(
-            `http://localhost:3001/timecards/clockout-all/${restaurant_id}`,
+            `http://localhost:3000/timecards/clockout-all/${restaurant_id}`,
             {},
             { headers: { Authorization: `Bearer ${ADMIN_TOKEN}` } }
           );

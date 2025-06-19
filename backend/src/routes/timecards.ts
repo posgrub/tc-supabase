@@ -3,11 +3,25 @@ import { PrismaClient } from '@prisma/client';
 import { authenticateToken } from '../middleware/auth';
 import { z } from 'zod';
 import { DateTime } from 'luxon';
+import { 
+  logTimeCardCreation, 
+  logClockIn, 
+  logClockOut, 
+  logBreakOperation, 
+  logTimeCardEdit, 
+  logTimeCardDeletion, 
+  logTimeCardRestoration,
+  getIpAddress, 
+  getUserAgent,
+  logUserAction
+} from '../utils/logging';
 
 // Extend Express Request type to include user
 interface AuthenticatedRequest extends Request {
   user?: {
-    employee_id: number;
+    id?: number | string;
+    userId?: number | string;
+    employee_id?: number;
     // Add other user properties as needed
   };
 }
@@ -387,21 +401,30 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
     const timeZone = await getRestaurantTimeZone(data.restaurant_id);
     console.log('Restaurant timezone:', timeZone);
 
-    // Parse dates from the input strings
-    const timeInDate = DateTime.fromISO(data.time_in, { zone: timeZone });
-    const timeOutDate = data.time_out ? DateTime.fromISO(data.time_out, { zone: timeZone }) : null;
+    // Parse dates from the input strings using the same logic as edit route
+    const timeIn = combineDateAndTime(
+      data.time_in.split('T')[0],
+      data.time_in.split('T')[1].slice(0, 5)
+    );
     
-    if (!timeInDate.isValid) {
-      return res.status(400).json({ 
-        error: 'Invalid time_in format. Must be a valid ISO date string.' 
-      });
+    let timeOut = null;
+    if (data.time_out) {
+      timeOut = combineDateAndTime(
+        data.time_out.split('T')[0],
+        data.time_out.split('T')[1].slice(0, 5)
+      );
     }
+    
+    console.log('Parsed times:', {
+      timeIn: timeIn.toISOString(),
+      timeOut: timeOut?.toISOString() || null
+    });
 
     // Check for overlapping time cards
     const hasOverlap = await checkOverlappingTimeCards(
       data.owner_id, 
-      timeInDate.toJSDate(), 
-      timeOutDate?.toJSDate() || null
+      timeIn, 
+      timeOut
     );
     console.log('Overlap check result:', hasOverlap);
     if (hasOverlap) {
@@ -475,9 +498,9 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
     let seventh_day_ot_pay = 0;
     let sixth_day_ot_pay = 0;
 
-    if (timeOutDate) {
+    if (timeOut) {
       // Calculate total hours worked
-      const totalHours = timeOutDate.diff(timeInDate, 'hours').hours;
+      const totalHours = (timeOut.getTime() - timeIn.getTime()) / (1000 * 60 * 60);
 
       // Calculate break time if breaks exist
       if (data.break1_new_time_in && data.break1_new_time_out) {
@@ -487,8 +510,8 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
       } else if (data.break1_time_in && data.break1_time_out) {
         const break1In = combineDateAndTime(data.time_in.split('T')[0], data.break1_time_in);
         const break1Out = combineDateAndTime(data.time_in.split('T')[0], data.break1_time_out);
-      breakTime += (break1Out.getTime() - break1In.getTime()) / (1000 * 60 * 60);
-    }
+        breakTime += (break1Out.getTime() - break1In.getTime()) / (1000 * 60 * 60);
+      }
 
       if (data.break2_new_time_in && data.break2_new_time_out) {
         const break2In = combineDateAndTime(data.time_in.split('T')[0], data.break2_new_time_in);
@@ -497,17 +520,17 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
       } else if (data.break2_time_in && data.break2_time_out) {
         const break2In = combineDateAndTime(data.time_in.split('T')[0], data.break2_time_in);
         const break2Out = combineDateAndTime(data.time_in.split('T')[0], data.break2_time_out);
-      breakTime += (break2Out.getTime() - break2In.getTime()) / (1000 * 60 * 60);
-    }
+        breakTime += (break2Out.getTime() - break2In.getTime()) / (1000 * 60 * 60);
+      }
 
       // Calculate total time after breaks
       totalTime = totalHours - breakTime;
 
-    console.log('Time calculations:', {
-      timeIn: timeInDate.toISO(),
-        timeOut: timeOutDate?.toISO() || null,
+      console.log('Time calculations:', {
+        timeIn: timeIn.toISOString(),
+        timeOut: timeOut?.toISOString() || null,
         totalHours,
-      breakTime,
+        breakTime,
         totalTime
       });
 
@@ -671,8 +694,8 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
     // Create the time card
     console.log('[POST /timecards] About to call prisma.time_cards.create with data:', {
       ...data,
-      time_in: timeInDate.toJSDate(),
-      time_out: timeOutDate?.toJSDate() || null,
+      time_in: timeIn,
+      time_out: timeOut || null,
       delete_count: 0, // Ensure delete_count is always set to 0 for new cards
       total_time: totalTime,
       daily_overtime: dailyOvertime,
@@ -697,8 +720,8 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
     const timeCard = await prisma.time_cards.create({
       data: {
         ...data,
-        time_in: timeInDate.toJSDate(),
-        time_out: timeOutDate?.toJSDate() || null,
+        time_in: timeIn,
+        time_out: timeOut || null,
         delete_count: 0, // Ensure delete_count is always set to 0 for new cards
         total_time: totalTime,
         daily_overtime: dailyOvertime,
@@ -729,6 +752,45 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
       ...timeCard,
       time_card_id: timeCard.time_card_id.toString()
     };
+
+    // === LOGGING: Log the creation ===
+    try {
+      const authReq = req as AuthenticatedRequest;
+      let userId: bigint | undefined = undefined;
+      const rawId = authReq.user?.id ?? authReq.user?.userId;
+      if (rawId && !isNaN(Number(rawId))) {
+        userId = BigInt(rawId);
+      }
+      const userEmail = (authReq.user as any)?.user_email || (authReq.user as any)?.email || (authReq.user as any)?.email_address || 'UNKNOWN';
+      // Define user-editable fields
+      const userEditableFields = [
+        'time_in', 'time_out',
+        'break1_time_in', 'break1_time_out',
+        'break2_time_in', 'break2_time_out',
+        'break1_new_time_in', 'break1_new_time_out',
+        'break2_new_time_in', 'break2_new_time_out',
+        'pay_rate', 'jobs_id',
+        'adjustment1', 'adjustment2', 'adjustment3', 'adjustment4'
+      ];
+      // Build fields object for initial values
+      const fields: Record<string, { old: null, new: any }> = {};
+      for (const key of userEditableFields) {
+        fields[key] = { old: null, new: (timeCard as any)[key] };
+      }
+      await logTimeCardCreation(
+        timeCard.time_card_id,
+        timeCard.restaurant_id,
+        timeCard.owner_id ?? 0,
+        false, // isEmployeeAction (admin/user)
+        userId,
+        getIpAddress(req) || undefined,
+        getUserAgent(req) || undefined,
+        { source: userEmail, fields }
+      );
+    } catch (loggingError) {
+      console.error('Logging error during time card creation:', loggingError);
+    }
+
     res.status(201).json(responseData);
   } catch (error) {
     console.error('[POST /timecards] Outer error:', error);
@@ -896,29 +958,29 @@ router.put('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
         const break1Out = combineDateAndTime(data.time_in.split('T')[0], data.break1_new_time_out);
         breakTime += (break1Out.getTime() - break1In.getTime()) / (1000 * 60 * 60);
       } else if (data.break1_time_in && data.break1_time_out) {
-      const break1In = combineDateAndTime(data.time_in.split('T')[0], data.break1_time_in);
-      const break1Out = combineDateAndTime(data.time_in.split('T')[0], data.break1_time_out);
-      breakTime += (break1Out.getTime() - break1In.getTime()) / (1000 * 60 * 60);
-    }
+        const break1In = combineDateAndTime(data.time_in.split('T')[0], data.break1_time_in);
+        const break1Out = combineDateAndTime(data.time_in.split('T')[0], data.break1_time_out);
+        breakTime += (break1Out.getTime() - break1In.getTime()) / (1000 * 60 * 60);
+      }
 
       if (data.break2_new_time_in && data.break2_new_time_out) {
         const break2In = combineDateAndTime(data.time_in.split('T')[0], data.break2_new_time_in);
         const break2Out = combineDateAndTime(data.time_in.split('T')[0], data.break2_new_time_out);
         breakTime += (break2Out.getTime() - break2In.getTime()) / (1000 * 60 * 60);
       } else if (data.break2_time_in && data.break2_time_out) {
-      const break2In = combineDateAndTime(data.time_in.split('T')[0], data.break2_time_in);
-      const break2Out = combineDateAndTime(data.time_in.split('T')[0], data.break2_time_out);
-      breakTime += (break2Out.getTime() - break2In.getTime()) / (1000 * 60 * 60);
-    }
+        const break2In = combineDateAndTime(data.time_in.split('T')[0], data.break2_time_in);
+        const break2Out = combineDateAndTime(data.time_in.split('T')[0], data.break2_time_out);
+        breakTime += (break2Out.getTime() - break2In.getTime()) / (1000 * 60 * 60);
+      }
 
       // Calculate total time after breaks
       totalTime = totalHours - breakTime;
 
-    console.log('Time calculations for update:', {
-      timeIn: timeIn.toISOString(),
-        timeOut: timeOut.toISOString(),
+      console.log('Time calculations:', {
+        timeIn: timeIn.toISOString(),
+        timeOut: timeOut?.toISOString() || null,
         totalHours,
-      breakTime,
+        breakTime,
         totalTime
       });
 
@@ -1118,6 +1180,11 @@ router.put('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
     }
     // Otherwise, do not include time_out in the update (leave as is)
 
+    // Fetch the original time card before updating
+    const originalTimeCard = await prisma.time_cards.findUnique({
+      where: { time_card_id: BigInt(id) },
+    });
+
     const updatedTimeCard = await prisma.time_cards.update({
       where: { time_card_id: BigInt(id) },
       data: updateData,
@@ -1128,6 +1195,66 @@ router.put('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
       ...updatedTimeCard,
       time_card_id: updatedTimeCard.time_card_id.toString()
     };
+
+    // === LOGGING: Log the edit ===
+    try {
+      const authReq = req as AuthenticatedRequest;
+      let userId: bigint | undefined = undefined;
+      const rawId = authReq.user?.id ?? authReq.user?.userId;
+      if (rawId && !isNaN(Number(rawId))) {
+        userId = BigInt(rawId);
+      }
+      // Get user email for logging
+      const userEmail = (authReq.user as any)?.user_email || (authReq.user as any)?.email || (authReq.user as any)?.email_address || 'UNKNOWN';
+      // Define user-editable fields
+      const userEditableFields = [
+        'time_in', 'time_out',
+        'break1_time_in', 'break1_time_out',
+        'break2_time_in', 'break2_time_out',
+        'break1_new_time_in', 'break1_new_time_out',
+        'break2_new_time_in', 'break2_new_time_out',
+        'pay_rate', 'jobs_id',
+        'adjustment1', 'adjustment2', 'adjustment3', 'adjustment4'
+      ];
+      // Collect all changed user-editable fields
+      const changedFields: Record<string, { old: any, new: any }> = {};
+      for (const key of Object.keys(updateData)) {
+        if (key === 'edited' || key === 'updated_at') continue;
+        if (!userEditableFields.includes(key)) continue;
+        const oldValue = (originalTimeCard as any)[key];
+        const newValue = (updateData as any)[key];
+        if (oldValue === newValue) continue;
+        changedFields[key] = { old: oldValue, new: newValue };
+      }
+      // If there are any changes, log a single row
+      if (Object.keys(changedFields).length > 0) {
+        // If all changed fields are break fields, use BREAK_EDIT, else TIME_CARD_EDIT
+        const breakFields = [
+          'break1_time_in', 'break1_time_out', 'break2_time_in', 'break2_time_out',
+          'break1_new_time_in', 'break1_new_time_out', 'break2_new_time_in', 'break2_new_time_out'
+        ];
+        const allBreaks = Object.keys(changedFields).every(f => breakFields.includes(f));
+        const actionType = allBreaks ? (Object.keys(changedFields)[0]?.startsWith('break1') ? 'BREAK1_EDIT' : 'BREAK2_EDIT') : 'TIME_CARD_EDIT';
+        const actionDetails = {
+          fields: changedFields,
+          source: userEmail
+        };
+        // Use the generic logUserAction for all edits
+        const ownerId: number = Number(updatedTimeCard.owner_id) || 0;
+        await logUserAction(
+          BigInt(id),
+          updatedTimeCard.restaurant_id,
+          ownerId,
+          actionType,
+          userId || BigInt(0),
+          actionDetails,
+          getIpAddress(req) || undefined,
+          getUserAgent(req) || undefined
+        );
+      }
+    } catch (loggingError) {
+      console.error('Logging error during time card edit:', loggingError);
+    }
 
     res.json(responseData);
     }
@@ -1142,7 +1269,7 @@ router.put('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
 });
 
 // Delete a time card (soft delete)
-router.delete('/:id', authenticateToken, async (req, res) => {
+router.delete('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
     const { id } = req.params;
     
@@ -1161,6 +1288,43 @@ router.delete('/:id', authenticateToken, async (req, res) => {
       ...timeCard,
       time_card_id: timeCard.time_card_id.toString()
     };
+
+    // === LOGGING: Log the deletion ===
+    try {
+      const authReq = req as AuthenticatedRequest;
+      // Support both id and userId properties
+      let userId: bigint | undefined = undefined;
+      const rawId = authReq.user?.id ?? authReq.user?.userId;
+      if (rawId && !isNaN(Number(rawId))) {
+        userId = BigInt(rawId);
+      }
+      // Extract user email for source field
+      const userEmail = (authReq.user as any)?.user_email || (authReq.user as any)?.email || (authReq.user as any)?.email_address || 'UNKNOWN';
+      // Debug log
+      console.log('Logging time card deletion:', {
+        userId,
+        reqUser: authReq.user,
+        userEmail
+      });
+      
+      // Only log if we have a valid owner_id
+      if (timeCard.owner_id) {
+        await logTimeCardDeletion(
+          timeCard.time_card_id,
+          timeCard.restaurant_id,
+          timeCard.owner_id,
+          userId,
+          undefined,
+          getIpAddress(req) || undefined,
+          getUserAgent(req) || undefined,
+          { source: userEmail }
+        );
+      } else {
+        console.warn('Cannot log time card deletion: missing owner_id');
+      }
+    } catch (loggingError) {
+      console.error('Logging error during time card deletion:', loggingError);
+    }
 
     res.json(responseData);
   } catch (error) {
@@ -1448,11 +1612,49 @@ router.post('/punch', async (req, res) => {
         time_in: newCard.time_in instanceof Date ? newCard.time_in.toISOString() : newCard.time_in,
         time_out: newCard.time_out instanceof Date ? newCard.time_out.toISOString() : newCard.time_out,
       };
+
+      // Log the clock in action
+      try {
+        await logTimeCardCreation(
+          newCard.time_card_id,
+          Number(restaurant_id),
+          employee.employee_id,
+          true, // isEmployeeAction
+          undefined, // userId (not applicable for employee actions)
+          getIpAddress(req) || undefined,
+          getUserAgent(req) || undefined
+        );
+
+        await logClockIn(
+          newCard.time_card_id,
+          Number(restaurant_id),
+          employee.employee_id,
+          true, // isEmployeeAction
+          undefined, // userId (not applicable for employee actions)
+          getIpAddress(req) || undefined,
+          getUserAgent(req) || undefined,
+          {
+            job_id: jobId,
+            pay_rate: payRate,
+            clock_in_time: timeIn.toISOString()
+          }
+        );
+      } catch (loggingError) {
+        console.error('Logging error during clock in:', loggingError);
+        // Don't fail the request if logging fails
+      }
+
       return res.json({ status: 'clocked_in', message: 'Clock in successful', employee: convertBigInts(employee), time_card: safeTimeCard });
     } else {
       // --- PUNCH OUT ---
-      // Use the same update logic as PUT /timecards/:id (fetch open card, calculate all fields, update all fields)
-      const now = new Date();
+      // Use the time_out value from the frontend if provided, otherwise use server time
+      let isoOut = req.body.time_out;
+      if (!isoOut) {
+        isoOut = new Date().toISOString();
+      }
+      const timeOutDate = isoOut.split('T')[0];
+      const timeOutTime = isoOut.split('T')[1].slice(0, 5);
+      const timeOut = combineDateAndTime(timeOutDate, timeOutTime);
       // Get restaurant settings for overtime threshold
       const restaurantSettings = await prisma.restaurant_settings.findUnique({
         where: { restaurant_id: Number(restaurant_id) },
@@ -1483,12 +1685,11 @@ router.post('/punch', async (req, res) => {
       }
       // Get restaurant timezone
       const timeZone = await getRestaurantTimeZone(Number(restaurant_id));
-      // Parse time_in and time_out
+      // Parse time_in
       if (!openTimeCard.time_in) {
         return res.status(400).json({ error: 'Open time card is missing time_in' });
       }
       const timeIn = new Date(openTimeCard.time_in);
-      const timeOut = now;
       // Copy calculation and field logic from main PUT route
       // Calculate total hours worked
       const totalHours = (timeOut.getTime() - timeIn.getTime()) / (1000 * 60 * 60);
@@ -1676,6 +1877,30 @@ router.post('/punch', async (req, res) => {
           edited: true,
         },
       });
+
+      // Log the clock out action
+      try {
+        await logClockOut(
+          updatedCard.time_card_id,
+          Number(restaurant_id),
+          employee.employee_id,
+          true, // isEmployeeAction
+          undefined, // userId (not applicable for employee actions)
+          getIpAddress(req) || undefined,
+          getUserAgent(req) || undefined,
+          {
+            clock_out_time: timeOut.toISOString(),
+            total_hours: totalTime,
+            regular_hours: regularTime,
+            overtime_hours: dailyOvertime + weeklyOvertime + doubleOvertime,
+            total_pay: cost
+          }
+        );
+      } catch (loggingError) {
+        console.error('Logging error during clock out:', loggingError);
+        // Don't fail the request if logging fails
+      }
+
       return res.json({ status: 'clocked_out', message: 'Clock out successful', employee: convertBigInts(employee), time_card: convertBigInts(updatedCard) });
     }
   } catch (error) {
@@ -1808,6 +2033,32 @@ router.post('/break', async (req, res) => {
       where: { time_card_id: openTimeCard.time_card_id },
       data: updateData,
     });
+
+    // Log the break operation
+    try {
+      const breakNumber = fieldSet.includes('break1') ? 1 : 2;
+      const operation = action === 'on' ? 'START' : 'END';
+      
+      await logBreakOperation(
+        openTimeCard.time_card_id,
+        Number(restaurant_id),
+        employee.employee_id,
+        breakNumber,
+        operation,
+        true, // isEmployeeAction
+        undefined, // userId (not applicable for employee actions)
+        getIpAddress(req) || undefined,
+        getUserAgent(req) || undefined,
+        {
+          break_time: nowTz.toFormat('HH:mm:ss'),
+          field_updated: fieldSet
+        }
+      );
+    } catch (loggingError) {
+      console.error('Logging error during break operation:', loggingError);
+      // Don't fail the request if logging fails
+    }
+
     res.json({ 
       success: true, 
       field: fieldSet, 

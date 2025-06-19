@@ -117,7 +117,9 @@ const registerHandler: RequestHandler<{}, any, RegisterRequest> = async (req, re
     const token = jwt.sign(
       { 
         userId: user.id.toString(),
-        companyId: user.company_id?.toString() || null
+        companyId: user.company_id?.toString() || null,
+        user_email: user.user_email,
+        is_super_admin: user.is_super_admin
       },
       process.env.JWT_SECRET || 'your-secret-key',
       { expiresIn: '24h' }
@@ -233,7 +235,9 @@ const loginHandler: RequestHandler<{}, any, LoginRequest> = async (req, res, nex
     const token = jwt.sign(
       { 
         userId: user.id.toString(),
-        companyId: user.company_id?.toString() || null
+        companyId: user.company_id?.toString() || null,
+        user_email: user.user_email,
+        is_super_admin: user.is_super_admin
       },
       process.env.JWT_SECRET || 'your-secret-key',
       { expiresIn: isAdmin ? '7d' : '24h' }
