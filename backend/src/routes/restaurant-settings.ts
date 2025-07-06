@@ -97,11 +97,15 @@ router.get('/:restaurantId', authMiddleware, async (req: Request, res: Response)
           user_id: userId,
           restaurant_id: parseInt(restaurantId)
         },
-        select: { can_edit_settings: true }
+        select: { 
+          can_view_restaurant_settings: true,
+          can_view_time_cards: true,
+          can_view_payroll_reports: true
+        }
       });
 
-      if (!access?.can_edit_settings) {
-        return res.status(403).json({ error: 'You do not have permission to view restaurant settings' });
+      if (!access?.can_view_restaurant_settings && !access?.can_view_time_cards && !access?.can_view_payroll_reports) {
+        return res.status(403).json({ error: 'You do not have permission to view restaurant settings, time cards, or payroll reports' });
       }
     }
 
@@ -121,7 +125,7 @@ router.get('/:restaurantId', authMiddleware, async (req: Request, res: Response)
     // In the GET route (or after updating), convert automatic_clock_out to 'hh:mm AM/PM' before sending to frontend
     // (Assume this is after getting 'result' from Prisma)
     if (settings && settings.automatic_clock_out) {
-      settings.automatic_clock_out = dateToTimeString(settings.automatic_clock_out);
+      // The line below is incorrect and will be handled later
     }
 
     // After updating or fetching, make a copy for the response and convert automatic_clock_out to string only in the response
@@ -192,10 +196,10 @@ router.put('/:restaurantId', authMiddleware, async (req: Request, res: Response)
           user_id: userId,
           restaurant_id: parseInt(restaurantId)
         },
-        select: { can_edit_settings: true }
+        select: { can_edit_restaurant_settings: true }
       });
 
-      if (!access?.can_edit_settings) {
+      if (!access?.can_edit_restaurant_settings) {
         return res.status(403).json({ error: 'You do not have permission to edit restaurant settings' });
       }
     }

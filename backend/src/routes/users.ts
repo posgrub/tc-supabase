@@ -21,35 +21,18 @@ router.get('/me', authMiddleware, async (req: Request, res: Response) => {
 
     const userId = BigInt(authReq.user.userId);
 
-    // Get user data with Prisma ORM
     const user = await prisma.users.findUnique({
-      where: { id: userId },
-      select: {
-        id: true,
-        user_email: true,
-        address: true,
-        phone: true,
-        is_super_admin: true,
-        company_id: true
-      }
+      where: { id: userId }
     });
 
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    // Get user's restaurants with full details using Prisma ORM
-    const userAccess = await prisma.user_restaurant_access.findMany({
+    // Get user's restaurant access with all permissions
+    const userAccess = await prisma.user_restaurant_access.findFirst({
       where: { user_id: userId },
       select: {
-        restaurant_id: true,
-        can_edit_users: true,
-        can_edit_labor: true,
-        can_edit_settings: true,
-        can_edit_skills: true,
-        can_edit_termination_reasons: true,
-        can_edit_time_cards: true,
-        can_edit_employees: true,
         restaurant: {
           select: {
             restaurant_id: true,
@@ -57,26 +40,120 @@ router.get('/me', authMiddleware, async (req: Request, res: Response) => {
             created_at: true,
             updated_at: true
           }
-        }
-      },
-      orderBy: { restaurant_id: 'asc' },
-      take: 1
+        },
+        // Edit permissions
+        can_edit_users: true,
+        can_edit_labor: true,
+        can_edit_settings: true,
+        can_edit_skills: true,
+        can_edit_termination_reasons: true,
+        can_edit_time_cards: true,
+        can_edit_employees: true,
+        can_edit_restaurants: true,
+        can_edit_restaurant_settings: true,
+        can_edit_user_restaurant_settings: true,
+        can_edit_jobs: true,
+        can_edit_punch: true,
+        can_edit_payroll_reports: true,
+        can_edit_general_settings: true,
+        can_edit_audit_logs: true,
+        // View permissions
+        can_view_users: true,
+        can_view_labor: true,
+        can_view_skills: true,
+        can_view_termination_reasons: true,
+        can_view_time_cards: true,
+        can_view_employees: true,
+        can_view_restaurants: true,
+        can_view_restaurant_settings: true,
+        can_view_user_restaurant_settings: true,
+        can_view_jobs: true,
+        can_view_punch: true,
+        can_view_payroll_reports: true,
+        can_view_general_settings: true,
+        can_view_audit_logs: true
+      }
     });
 
-    console.log('Found restaurants for user:', userAccess);
+    // Convert restaurant to expected format or null
+    const restaurant = userAccess?.restaurant ? {
+      restaurant_id: userAccess.restaurant.restaurant_id,
+      restaurant_name: userAccess.restaurant.restaurant_name,
+      created_at: userAccess.restaurant.created_at,
+      updated_at: userAccess.restaurant.updated_at
+    } : null;
+
+    // If user is super admin, grant all permissions
+    const permissions = user.is_super_admin ? {
+      // Edit permissions
+      can_edit_users: true,
+      can_edit_labor: true,
+      can_edit_settings: true,
+      can_edit_skills: true,
+      can_edit_termination_reasons: true,
+      can_edit_time_cards: true,
+      can_edit_employees: true,
+      can_edit_restaurants: true,
+      can_edit_restaurant_settings: true,
+      can_edit_user_restaurant_settings: true,
+      can_edit_jobs: true,
+      can_edit_punch: true,
+      can_edit_payroll_reports: true,
+      can_edit_general_settings: true,
+      can_edit_audit_logs: true,
+      // View permissions
+      can_view_users: true,
+      can_view_labor: true,
+      can_view_skills: true,
+      can_view_termination_reasons: true,
+      can_view_time_cards: true,
+      can_view_employees: true,
+      can_view_restaurants: true,
+      can_view_restaurant_settings: true,
+      can_view_user_restaurant_settings: true,
+      can_view_jobs: true,
+      can_view_punch: true,
+      can_view_payroll_reports: true,
+      can_view_general_settings: true,
+      can_view_audit_logs: true
+    } : userAccess ? {
+      // Edit permissions
+      can_edit_users: userAccess.can_edit_users || false,
+      can_edit_labor: userAccess.can_edit_labor || false,
+      can_edit_settings: userAccess.can_edit_settings || false,
+      can_edit_skills: userAccess.can_edit_skills || false,
+      can_edit_termination_reasons: userAccess.can_edit_termination_reasons || false,
+      can_edit_time_cards: userAccess.can_edit_time_cards || false,
+      can_edit_employees: userAccess.can_edit_employees || false,
+      can_edit_restaurants: userAccess.can_edit_restaurants || false,
+      can_edit_restaurant_settings: userAccess.can_edit_restaurant_settings || false,
+      can_edit_user_restaurant_settings: userAccess.can_edit_user_restaurant_settings || false,
+      can_edit_jobs: userAccess.can_edit_jobs || false,
+      can_edit_punch: userAccess.can_edit_punch || false,
+      can_edit_payroll_reports: userAccess.can_edit_payroll_reports || false,
+      can_edit_general_settings: userAccess.can_edit_general_settings || false,
+      can_edit_audit_logs: userAccess.can_edit_audit_logs || false,
+      // View permissions
+      can_view_users: userAccess.can_view_users || false,
+      can_view_labor: userAccess.can_view_labor || false,
+      can_view_skills: userAccess.can_view_skills || false,
+      can_view_termination_reasons: userAccess.can_view_termination_reasons || false,
+      can_view_time_cards: userAccess.can_view_time_cards || false,
+      can_view_employees: userAccess.can_view_employees || false,
+      can_view_restaurants: userAccess.can_view_restaurants || false,
+      can_view_restaurant_settings: userAccess.can_view_restaurant_settings || false,
+      can_view_user_restaurant_settings: userAccess.can_view_user_restaurant_settings || false,
+      can_view_jobs: userAccess.can_view_jobs || false,
+      can_view_punch: userAccess.can_view_punch || false,
+      can_view_payroll_reports: userAccess.can_view_payroll_reports || false,
+      can_view_general_settings: userAccess.can_view_general_settings || false,
+      can_view_audit_logs: userAccess.can_view_audit_logs || false
+    } : null;
 
     res.json({
       user: serializeUser(user),
-      restaurant: userAccess[0]?.restaurant || null,
-      userAccess: userAccess[0] ? {
-        can_edit_users: userAccess[0].can_edit_users,
-        can_edit_labor: userAccess[0].can_edit_labor,
-        can_edit_settings: userAccess[0].can_edit_settings,
-        can_edit_skills: userAccess[0].can_edit_skills,
-        can_edit_termination_reasons: userAccess[0].can_edit_termination_reasons,
-        can_edit_time_cards: userAccess[0].can_edit_time_cards,
-        can_edit_employees: userAccess[0].can_edit_employees
-      } : null
+      restaurant,
+      userAccess: permissions
     });
   } catch (error) {
     console.error('Error fetching user:', error);
@@ -182,6 +259,7 @@ router.post('/', authMiddleware, async (req: Request, res: Response) => {
           address: true,
           phone: true,
           is_super_admin: true,
+          is_company_admin: true,
           company_id: true
         }
       });
@@ -198,13 +276,37 @@ router.post('/', authMiddleware, async (req: Request, res: Response) => {
           data: restaurants.map(restaurant => ({
             user_id: newUser.id,
             restaurant_id: restaurant.restaurant_id,
+            // Edit permissions
             can_edit_users: false,
             can_edit_labor: false,
             can_edit_settings: false,
             can_edit_skills: false,
             can_edit_termination_reasons: false,
             can_edit_time_cards: false,
-            can_edit_employees: false
+            can_edit_employees: false,
+            can_edit_restaurants: false,
+            can_edit_restaurant_settings: false,
+            can_edit_user_restaurant_settings: false,
+            can_edit_jobs: false,
+            can_edit_punch: false,
+            can_edit_payroll_reports: false,
+            can_edit_general_settings: false,
+            can_edit_audit_logs: false,
+            // View permissions
+            can_view_users: false,
+            can_view_labor: false,
+            can_view_skills: false,
+            can_view_termination_reasons: false,
+            can_view_time_cards: false,
+            can_view_employees: false,
+            can_view_restaurants: false,
+            can_view_restaurant_settings: false,
+            can_view_user_restaurant_settings: false,
+            can_view_jobs: false,
+            can_view_punch: false,
+            can_view_payroll_reports: false,
+            can_view_general_settings: false,
+            can_view_audit_logs: false
           }))
         });
       }
@@ -214,6 +316,35 @@ router.post('/', authMiddleware, async (req: Request, res: Response) => {
         ...serializeUser(newUser),
         assigned_restaurants: restaurants.length
       };
+
+      // Log the user creation
+      try {
+        const restaurantId = restaurants.length > 0 ? restaurants[0].restaurant_id : 1;
+        const userData = {
+          user_email: newUser.user_email,
+          company_id: newUser.company_id,
+          is_company_admin: newUser.is_company_admin,
+          is_super_admin: newUser.is_super_admin,
+          address: newUser.address,
+          state: '',
+          zip_code: '',
+          phone: newUser.phone
+        };
+        
+        await prisma.$executeRawUnsafe(`
+          SELECT log_user_creation(
+            ${userId},
+            ${newUser.id},
+            ${restaurantId},
+            '${JSON.stringify(userData)}'::jsonb,
+            '${req.ip || ''}',
+            '${req.get('User-Agent') || ''}'
+          )
+        `);
+      } catch (logError) {
+        console.error('Error logging user creation:', logError);
+        // Don't fail the request if logging fails
+      }
 
       res.status(201).json(response);
     } catch (error: any) {

@@ -52,10 +52,15 @@ router.get('/:restaurantId', authMiddleware, async (req: Request, res: Response)
           user_id: userId,
           restaurant_id: parseInt(restaurantId)
         },
-        select: { can_edit_skills: true }
+        select: { 
+          can_view_skills: true,
+          can_edit_skills: true,
+          can_view_employees: true,
+          can_edit_employees: true
+        }
       });
 
-      if (!access?.can_edit_skills) {
+      if (!access?.can_view_skills && !access?.can_edit_skills && !access?.can_view_employees && !access?.can_edit_employees) {
         return res.status(403).json({ error: 'You do not have permission to view skills' });
       }
     }

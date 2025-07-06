@@ -13,6 +13,7 @@ import terminationReasonsRouter from './routes/termination-reasons';
 import jobsRouter from './routes/jobs';
 import employeesRouter from './routes/employees';
 import timecardsRouter from './routes/timecards';
+import timeCardLogsRouter from './routes/time-card-logs';
 import './autoClockoutScheduler';
 
 dotenv.config();
@@ -43,6 +44,7 @@ app.use('/termination-reasons', terminationReasonsRouter);
 app.use('/jobs', jobsRouter);
 app.use('/employees', employeesRouter);
 app.use('/timecards', timecardsRouter);
+app.use('/time-card-logs', timeCardLogsRouter);
 
 // Health check endpoint
 app.get('/health', (req, res) => {

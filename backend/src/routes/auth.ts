@@ -100,13 +100,37 @@ const registerHandler: RequestHandler<{}, any, RegisterRequest> = async (req, re
         data: {
           user_id: user.id,
           restaurant_id: restaurant.restaurant_id,
+          // Edit permissions
           can_edit_users: true,
           can_edit_labor: true,
           can_edit_settings: true,
           can_edit_skills: true,
           can_edit_termination_reasons: true,
           can_edit_time_cards: true,
-          can_edit_employees: true
+          can_edit_employees: true,
+          can_edit_restaurants: true,
+          can_edit_restaurant_settings: true,
+          can_edit_user_restaurant_settings: true,
+          can_edit_jobs: true,
+          can_edit_punch: true,
+          can_edit_payroll_reports: true,
+          can_edit_general_settings: true,
+          can_edit_audit_logs: true,
+          // View permissions
+          can_view_users: true,
+          can_view_labor: true,
+          can_view_skills: true,
+          can_view_termination_reasons: true,
+          can_view_time_cards: true,
+          can_view_employees: true,
+          can_view_restaurants: true,
+          can_view_restaurant_settings: true,
+          can_view_user_restaurant_settings: true,
+          can_view_jobs: true,
+          can_view_punch: true,
+          can_view_payroll_reports: true,
+          can_view_general_settings: true,
+          can_view_audit_logs: true
         }
       });
     } else {
@@ -143,13 +167,37 @@ const registerHandler: RequestHandler<{}, any, RegisterRequest> = async (req, re
         access_id: userAccess.access_id.toString(),
         user_id: userAccess.user_id.toString(),
         restaurant_id: userAccess.restaurant_id.toString(),
+        // Edit permissions
         can_edit_users: userAccess.can_edit_users,
         can_edit_labor: userAccess.can_edit_labor,
         can_edit_settings: userAccess.can_edit_settings,
         can_edit_skills: userAccess.can_edit_skills,
         can_edit_termination_reasons: userAccess.can_edit_termination_reasons,
         can_edit_time_cards: userAccess.can_edit_time_cards,
-        can_edit_employees: userAccess.can_edit_employees
+        can_edit_employees: userAccess.can_edit_employees,
+        can_edit_restaurants: userAccess.can_edit_restaurants,
+        can_edit_restaurant_settings: userAccess.can_edit_restaurant_settings,
+        can_edit_user_restaurant_settings: userAccess.can_edit_user_restaurant_settings,
+        can_edit_jobs: userAccess.can_edit_jobs,
+        can_edit_punch: userAccess.can_edit_punch,
+        can_edit_payroll_reports: userAccess.can_edit_payroll_reports,
+        can_edit_general_settings: userAccess.can_edit_general_settings,
+        can_edit_audit_logs: userAccess.can_edit_audit_logs,
+        // View permissions
+        can_view_users: userAccess.can_view_users,
+        can_view_labor: userAccess.can_view_labor,
+        can_view_skills: userAccess.can_view_skills,
+        can_view_termination_reasons: userAccess.can_view_termination_reasons,
+        can_view_time_cards: userAccess.can_view_time_cards,
+        can_view_employees: userAccess.can_view_employees,
+        can_view_restaurants: userAccess.can_view_restaurants,
+        can_view_restaurant_settings: userAccess.can_view_restaurant_settings,
+        can_view_user_restaurant_settings: userAccess.can_view_user_restaurant_settings,
+        can_view_jobs: userAccess.can_view_jobs,
+        can_view_punch: userAccess.can_view_punch,
+        can_view_payroll_reports: userAccess.can_view_payroll_reports,
+        can_view_general_settings: userAccess.can_view_general_settings,
+        can_view_audit_logs: userAccess.can_view_audit_logs
       } : null
     });
   } catch (error) {
@@ -214,7 +262,29 @@ const loginHandler: RequestHandler<{}, any, LoginRequest> = async (req, res, nex
         can_edit_skills: true,
         can_edit_termination_reasons: true,
         can_edit_time_cards: true,
-        can_edit_employees: true
+        can_edit_employees: true,
+        can_edit_restaurants: true,
+        can_edit_restaurant_settings: true,
+        can_edit_user_restaurant_settings: true,
+        can_edit_jobs: true,
+        can_edit_punch: true,
+        can_edit_payroll_reports: true,
+        can_edit_general_settings: true,
+        can_edit_audit_logs: true,
+        can_view_users: true,
+        can_view_labor: true,
+        can_view_skills: true,
+        can_view_termination_reasons: true,
+        can_view_time_cards: true,
+        can_view_employees: true,
+        can_view_restaurants: true,
+        can_view_restaurant_settings: true,
+        can_view_user_restaurant_settings: true,
+        can_view_jobs: true,
+        can_view_punch: true,
+        can_view_payroll_reports: true,
+        can_view_general_settings: true,
+        can_view_audit_logs: true
       }
     });
 
@@ -265,13 +335,40 @@ const loginHandler: RequestHandler<{}, any, LoginRequest> = async (req, res, nex
       },
       restaurant,
       userAccess: userAccess ? {
+        access_id: userAccess.access_id.toString(),
+        user_id: userAccess.user_id.toString(),
+        restaurant_id: userAccess.restaurant_id.toString(),
+        // Edit permissions
         can_edit_users: userAccess.can_edit_users,
         can_edit_labor: userAccess.can_edit_labor,
         can_edit_settings: userAccess.can_edit_settings,
         can_edit_skills: userAccess.can_edit_skills,
         can_edit_termination_reasons: userAccess.can_edit_termination_reasons,
         can_edit_time_cards: userAccess.can_edit_time_cards,
-        can_edit_employees: userAccess.can_edit_employees
+        can_edit_employees: userAccess.can_edit_employees,
+        can_edit_restaurants: userAccess.can_edit_restaurants,
+        can_edit_restaurant_settings: userAccess.can_edit_restaurant_settings,
+        can_edit_user_restaurant_settings: userAccess.can_edit_user_restaurant_settings,
+        can_edit_jobs: userAccess.can_edit_jobs,
+        can_edit_punch: userAccess.can_edit_punch,
+        can_edit_payroll_reports: userAccess.can_edit_payroll_reports,
+        can_edit_general_settings: userAccess.can_edit_general_settings,
+        can_edit_audit_logs: userAccess.can_edit_audit_logs,
+        // View permissions
+        can_view_users: userAccess.can_view_users,
+        can_view_labor: userAccess.can_view_labor,
+        can_view_skills: userAccess.can_view_skills,
+        can_view_termination_reasons: userAccess.can_view_termination_reasons,
+        can_view_time_cards: userAccess.can_view_time_cards,
+        can_view_employees: userAccess.can_view_employees,
+        can_view_restaurants: userAccess.can_view_restaurants,
+        can_view_restaurant_settings: userAccess.can_view_restaurant_settings,
+        can_view_user_restaurant_settings: userAccess.can_view_user_restaurant_settings,
+        can_view_jobs: userAccess.can_view_jobs,
+        can_view_punch: userAccess.can_view_punch,
+        can_view_payroll_reports: userAccess.can_view_payroll_reports,
+        can_view_general_settings: userAccess.can_view_general_settings,
+        can_view_audit_logs: userAccess.can_view_audit_logs
       } : null
     };
 

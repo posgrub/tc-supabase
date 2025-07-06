@@ -52,10 +52,13 @@ router.get('/:restaurantId', authMiddleware, async (req: Request, res: Response)
           user_id: userId,
           restaurant_id: parseInt(restaurantId)
         },
-        select: { can_edit_employees: true }
+        select: { 
+          can_view_employees: true,
+          can_edit_employees: true 
+        }
       });
 
-      if (!access?.can_edit_employees) {
+      if (!access?.can_view_employees && !access?.can_edit_employees) {
         return res.status(403).json({ error: 'You do not have permission to view employees' });
       }
     }
@@ -161,26 +164,26 @@ router.post('/', authMiddleware, async (req: Request, res: Response) => {
       data: {
         restaurant_id: parseInt(restaurant_id),
         ...employeeData,
-        level1: skill_level.LEVEL_0,
-        level2: skill_level.LEVEL_0,
-        level3: skill_level.LEVEL_0,
-        level4: skill_level.LEVEL_0,
-        level5: skill_level.LEVEL_0,
-        level6: skill_level.LEVEL_0,
-        level7: skill_level.LEVEL_0,
-        level8: skill_level.LEVEL_0,
-        level9: skill_level.LEVEL_0,
-        level10: skill_level.LEVEL_0,
-        level11: skill_level.LEVEL_0,
-        level12: skill_level.LEVEL_0,
-        level13: skill_level.LEVEL_0,
-        level14: skill_level.LEVEL_0,
-        level15: skill_level.LEVEL_0,
-        level16: skill_level.LEVEL_0,
-        level17: skill_level.LEVEL_0,
-        level18: skill_level.LEVEL_0,
-        level19: skill_level.LEVEL_0,
-        level20: skill_level.LEVEL_0
+        level1: skill_level.Zero,
+        level2: skill_level.Zero,
+        level3: skill_level.Zero,
+        level4: skill_level.Zero,
+        level5: skill_level.Zero,
+        level6: skill_level.Zero,
+        level7: skill_level.Zero,
+        level8: skill_level.Zero,
+        level9: skill_level.Zero,
+        level10: skill_level.Zero,
+        level11: skill_level.Zero,
+        level12: skill_level.Zero,
+        level13: skill_level.Zero,
+        level14: skill_level.Zero,
+        level15: skill_level.Zero,
+        level16: skill_level.Zero,
+        level17: skill_level.Zero,
+        level18: skill_level.Zero,
+        level19: skill_level.Zero,
+        level20: skill_level.Zero
       }
     });
 
@@ -190,6 +193,57 @@ router.post('/', authMiddleware, async (req: Request, res: Response) => {
       employee_id: newEmployee.employee_id.toString(),
       restaurant_id: newEmployee.restaurant_id.toString()
     };
+
+    // Log the employee creation
+    try {
+      const employeeData = {
+        first_name: newEmployee.first_name,
+        last_name: newEmployee.last_name,
+        nickname: newEmployee.nickname,
+        access_code: newEmployee.access_code,
+        id1: newEmployee.id1,
+        id2: newEmployee.id2,
+        status: newEmployee.status,
+        language_status: newEmployee.language_status,
+        w4_status: newEmployee.w4_status,
+        hire_date: newEmployee.hire_date,
+        birth_date: newEmployee.birth_date,
+        job1: newEmployee.job1,
+        job2: newEmployee.job2,
+        job3: newEmployee.job3,
+        job4: newEmployee.job4,
+        job5: newEmployee.job5,
+        job6: newEmployee.job6,
+        pay_rate1: newEmployee.pay_rate1,
+        pay_rate2: newEmployee.pay_rate2,
+        pay_rate3: newEmployee.pay_rate3,
+        pay_rate4: newEmployee.pay_rate4,
+        pay_rate5: newEmployee.pay_rate5,
+        pay_rate6: newEmployee.pay_rate6,
+        address: newEmployee.address,
+        city: newEmployee.city,
+        state: newEmployee.state,
+        zip_code: newEmployee.zip_code,
+        phone1: newEmployee.phone1,
+        phone2: newEmployee.phone2,
+        email_address: newEmployee.email_address,
+        emergency_contact: newEmployee.emergency_contact
+      };
+      
+      await prisma.$executeRawUnsafe(`
+        SELECT log_employee_creation(
+          ${userId},
+          ${newEmployee.employee_id},
+          ${parseInt(restaurant_id)},
+          '${JSON.stringify(employeeData)}'::jsonb,
+          '${req.ip || ''}',
+          '${req.get('User-Agent') || ''}'
+        )
+      `);
+    } catch (logError) {
+      console.error('Error logging employee creation:', logError);
+      // Don't fail the request if logging fails
+    }
 
     res.status(201).json(serializedEmployee);
   } catch (error) {

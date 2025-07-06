@@ -127,16 +127,41 @@ CREATE TABLE user_restaurant_access (
     access_id SERIAL PRIMARY KEY,
     user_id BIGINT NOT NULL REFERENCES users(id),
     restaurant_id INT NOT NULL REFERENCES restaurants(restaurant_id),
-    can_edit_users BOOLEAN NOT NULL DEFAULT FALSE,
-    can_edit_labor BOOLEAN NOT NULL DEFAULT FALSE,
-    can_edit_settings BOOLEAN NOT NULL DEFAULT FALSE,
-    can_edit_skills BOOLEAN NOT NULL DEFAULT FALSE,
-    can_edit_termination_reasons BOOLEAN NOT NULL DEFAULT FALSE,
-    can_edit_time_cards BOOLEAN NOT NULL DEFAULT FALSE,
-    can_edit_employees BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (user_id, restaurant_id)
+    -- Existing rights
 
+    can_edit_settings BOOLEAN NOT NULL DEFAULT FALSE,
+    can_view_users BOOLEAN NOT NULL DEFAULT FALSE,
+    can_edit_users BOOLEAN NOT NULL DEFAULT FALSE,
+    can_view_labor BOOLEAN NOT NULL DEFAULT FALSE,
+    can_edit_labor BOOLEAN NOT NULL DEFAULT FALSE,
+    can_view_skills BOOLEAN NOT NULL DEFAULT FALSE,
+    can_edit_skills BOOLEAN NOT NULL DEFAULT FALSE,
+    can_view_termination_reasons BOOLEAN NOT NULL DEFAULT FALSE,
+    can_edit_termination_reasons BOOLEAN NOT NULL DEFAULT FALSE,
+    can_view_time_cards BOOLEAN NOT NULL DEFAULT FALSE,
+    can_edit_time_cards BOOLEAN NOT NULL DEFAULT FALSE,
+    can_view_employees BOOLEAN NOT NULL DEFAULT FALSE,
+    can_edit_employees BOOLEAN NOT NULL DEFAULT FALSE,
+    -- New rights for all main pages
+    can_view_restaurants BOOLEAN NOT NULL DEFAULT FALSE,
+    can_edit_restaurants BOOLEAN NOT NULL DEFAULT FALSE,
+    can_view_restaurant_settings BOOLEAN NOT NULL DEFAULT FALSE,
+    can_edit_restaurant_settings BOOLEAN NOT NULL DEFAULT FALSE,
+    can_view_user_restaurant_settings BOOLEAN NOT NULL DEFAULT FALSE,
+    can_edit_user_restaurant_settings BOOLEAN NOT NULL DEFAULT FALSE,
+    can_view_jobs BOOLEAN NOT NULL DEFAULT FALSE,
+    can_edit_jobs BOOLEAN NOT NULL DEFAULT FALSE,
+    can_view_punch BOOLEAN NOT NULL DEFAULT FALSE,
+    can_edit_punch BOOLEAN NOT NULL DEFAULT FALSE,
+    can_view_payroll_reports BOOLEAN NOT NULL DEFAULT FALSE,
+    can_edit_payroll_reports BOOLEAN NOT NULL DEFAULT FALSE,
+    can_view_general_settings BOOLEAN NOT NULL DEFAULT FALSE,
+    can_edit_general_settings BOOLEAN NOT NULL DEFAULT FALSE,
+    can_edit_audit_logs BOOLEAN NOT NULL DEFAULT FALSE,
+    can_view_audit_logs BOOLEAN NOT NULL DEFAULT FALSE,
+    UNIQUE (user_id, restaurant_id)
 );
+
 
 -- 2.3 LaborGroups: Lookup table for labor groups (1-20).
 CREATE TABLE labor_groups (
@@ -573,12 +598,42 @@ BEGIN
     IF _super_admin_id IS NOT NULL THEN
         INSERT INTO user_restaurant_access (
             user_id, restaurant_id,
-            can_edit_users, can_edit_labor, can_edit_settings,
-            can_edit_skills, can_edit_termination_reasons,
-            can_edit_time_cards, can_edit_employees
+            -- Existing permissions
+            can_edit_settings, 
+            can_view_users, can_edit_users,
+            can_view_labor, can_edit_labor,
+            can_view_skills, can_edit_skills,
+            can_view_termination_reasons, can_edit_termination_reasons,
+            can_view_time_cards, can_edit_time_cards,
+            can_view_employees, can_edit_employees,
+            -- New permissions for all main pages
+            can_view_restaurants, can_edit_restaurants,
+            can_view_restaurant_settings, can_edit_restaurant_settings,
+            can_view_user_restaurant_settings, can_edit_user_restaurant_settings,
+            can_view_jobs, can_edit_jobs,
+            can_view_punch, can_edit_punch,
+            can_view_payroll_reports, can_edit_payroll_reports,
+            can_view_general_settings, can_edit_general_settings,
+            can_view_audit_logs, can_edit_audit_logs
         ) VALUES (
             _super_admin_id, NEW.restaurant_id,
-            TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE
+            -- Existing permissions values
+            TRUE, -- can_edit_settings
+            TRUE, TRUE, -- can_view_users, can_edit_users
+            TRUE, TRUE, -- can_view_labor, can_edit_labor
+            TRUE, TRUE, -- can_view_skills, can_edit_skills
+            TRUE, TRUE, -- can_view_termination_reasons, can_edit_termination_reasons
+            TRUE, TRUE, -- can_view_time_cards, can_edit_time_cards
+            TRUE, TRUE, -- can_view_employees, can_edit_employees
+            -- New permissions values
+            TRUE, TRUE, -- can_view_restaurants, can_edit_restaurants
+            TRUE, TRUE, -- can_view_restaurant_settings, can_edit_restaurant_settings
+            TRUE, TRUE, -- can_view_user_restaurant_settings, can_edit_user_restaurant_settings
+            TRUE, TRUE, -- can_view_jobs, can_edit_jobs
+            TRUE, TRUE, -- can_view_punch, can_edit_punch
+            TRUE, TRUE, -- can_view_payroll_reports, can_edit_payroll_reports
+            TRUE, TRUE, -- can_view_general_settings, can_edit_general_settings
+            TRUE, TRUE  -- can_view_audit_logs, can_edit_audit_logs
         )
         ON CONFLICT (user_id, restaurant_id) DO NOTHING;
     END IF;

@@ -52,10 +52,10 @@ router.get('/:restaurantId', authMiddleware, async (req: Request, res: Response)
           user_id: userId,
           restaurant_id: parseInt(restaurantId)
         },
-        select: { can_edit_labor: true }
+        select: { can_view_labor: true }
       });
 
-      if (!access?.can_edit_labor) {
+      if (!access?.can_view_labor) {
         return res.status(403).json({ error: 'You do not have permission to view labor groups' });
       }
     }
