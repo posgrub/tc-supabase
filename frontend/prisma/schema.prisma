@@ -1,0 +1,42 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model users {
+  id             BigInt                   @id @default(autoincrement())
+  user_id        String?                  @unique(map: "idx_users_user_id") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_email     String                   @unique(map: "idx_users_user_email")
+  password_hash  String
+  address        String                   @default("")
+  phone          String                   @default("")
+  is_super_admin Boolean?                 @default(dbgenerated("(id = 1)"))
+  created_at     DateTime                 @default(now()) @db.Timestamp(6)
+  updated_at     DateTime                 @default(now()) @db.Timestamp(6)
+  access         user_restaurant_access[]
+
+  @@index([created_at], map: "idx_users_created_at")
+}
+
+model user_restaurant_access {
+  access_id                    Int      @id @default(autoincrement())
+  user_id                      BigInt
+  restaurant_id                Int
+  can_edit_users               Boolean  @default(false)
+  can_edit_labor               Boolean  @default(false)
+  can_edit_settings            Boolean  @default(false)
+  can_edit_skills              Boolean  @default(false)
+  can_edit_termination_reasons Boolean  @default(false)
+  can_edit_time_cards          Boolean  @default(false)
+  can_edit_employees           Boolean  @default(false)
+  user                         users    @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([user_id, restaurant_id])
+  @@unique([user_id, restaurant_id], map: "idx_access_user_restaurant")
+  @@index([restaurant_id], map: "idx_access_restaurant_id")
+  @@index([user_id], map: "idx_access_user_id")
+} 
