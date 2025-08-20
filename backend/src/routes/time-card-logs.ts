@@ -118,12 +118,21 @@ router.get('/:restaurantId', authMiddleware, async (req: Request, res: Response)
     if (startDate || endDate) {
       whereClause.created_at = {};
       if (startDate) {
-        whereClause.created_at.gte = new Date(startDate as string);
+        // Set to midnight UTC
+        const start = new Date(startDate as string);
+        start.setUTCHours(0, 0, 0, 0);
+        whereClause.created_at.gte = start;
+        console.log('DEBUG startDate:', startDate, 'start (UTC):', start.toISOString());
       }
       if (endDate) {
-        whereClause.created_at.lte = new Date(endDate as string);
+        // Set to end of day UTC
+        const end = new Date(endDate as string);
+        end.setUTCHours(23, 59, 59, 999);
+        whereClause.created_at.lte = end;
+        console.log('DEBUG endDate:', endDate, 'end (UTC):', end.toISOString());
       }
     }
+    console.log('DEBUG final whereClause:', JSON.stringify(whereClause, null, 2));
 
     // Calculate pagination
     const pageNum = parseInt(page as string);
@@ -162,6 +171,9 @@ router.get('/:restaurantId', authMiddleware, async (req: Request, res: Response)
       skip,
       take: limitNum
     });
+
+    // Debug: log the created_at values of the returned logs
+    console.log('Returned logs:', logs.map(l => ({ log_id: l.log_id, created_at: l.created_at })));
 
     // Get total count for pagination
     const totalCount = await prisma.time_card_logs.count({

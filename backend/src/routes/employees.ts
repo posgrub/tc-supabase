@@ -141,6 +141,16 @@ router.post('/', authMiddleware, async (req: Request, res: Response) => {
       }
     }
 
+    // Fetch restaurant settings for id1_mandatory
+    const settings = await prisma.restaurant_settings.findFirst({
+      where: { restaurant_id: parseInt(restaurant_id) }
+    });
+    if (settings?.id1_mandatory) {
+      if (!employeeData.id1 || !employeeData.id2) {
+        return res.status(400).json({ error: 'ID1 and ID2 are required (ID Mandatory is enabled in settings)' });
+      }
+    }
+
     // Validate required fields
     if (!employeeData.first_name || !employeeData.last_name || !employeeData.job1) {
       return res.status(400).json({ error: 'Missing required fields' });
@@ -309,6 +319,16 @@ router.put('/:restaurantId', authMiddleware, async (req: Request, res: Response)
 
       if (!access?.can_edit_employees) {
         return res.status(403).json({ error: 'You do not have permission to update employees' });
+      }
+    }
+
+    // Fetch restaurant settings for id1_mandatory
+    const settings = await prisma.restaurant_settings.findFirst({
+      where: { restaurant_id: parseInt(restaurantId) }
+    });
+    if (settings?.id1_mandatory) {
+      if (!req.body.id1 || !req.body.id2) {
+        return res.status(400).json({ error: 'ID1 and ID2 are required (ID Mandatory is enabled in settings)' });
       }
     }
 
