@@ -19,19 +19,19 @@ interface TimeCardLog {
   created_by_user: string | null;
   ip_address: string | null;
   user_agent: string | null;
-  owner: {
+  employees_time_card_logs_owner_idToemployees: {
     first_name: string;
     last_name: string;
     nickname: string;
     employee_id: number;
   } | null;
-  time_card: {
+  time_cards: {
     time_card_id: string;
     time_in: string | null;
     time_out: string | null;
     total_time: number | null;
   } | null;
-  created_by_usr: {
+  users: {
     user_email: string;
   } | null;
 }
@@ -361,10 +361,10 @@ function TimeCardLogsContent({ canEdit = false }: { canEdit?: boolean }) {
                           {formatDateTime(log.created_at)}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {log.owner ? (
+                          {log.employees_time_card_logs_owner_idToemployees ? (
                             <div>
-                              <div className="font-medium">{log.owner.first_name} {log.owner.last_name}</div>
-                              <div className="text-gray-500">({log.owner.nickname})</div>
+                              <div className="font-medium">{log.employees_time_card_logs_owner_idToemployees.first_name} {log.employees_time_card_logs_owner_idToemployees.last_name}</div>
+                              <div className="text-gray-500">({log.employees_time_card_logs_owner_idToemployees.nickname})</div>
                             </div>
                           ) : (
                             <span className="text-gray-400">N/A</span>
@@ -376,12 +376,12 @@ function TimeCardLogsContent({ canEdit = false }: { canEdit?: boolean }) {
                           </span>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {log.time_card ? (
+                          {log.time_cards ? (
                             <div>
-                              <div className="font-medium">ID: {log.time_card.time_card_id}</div>
-                              {log.time_card.time_in && (
+                              <div className="font-medium">ID: {log.time_cards.time_card_id}</div>
+                              {log.time_cards.time_in && (
                                 <div className="text-gray-500">
-                                  {formatDateTime(log.time_card.time_in)} - {log.time_card.time_out ? formatDateTime(log.time_card.time_out) : 'Active'}
+                                  {formatDateTime(log.time_cards.time_in)} - {log.time_cards.time_out ? formatDateTime(log.time_cards.time_out) : 'Active'}
                                 </div>
                               )}
                             </div>
@@ -397,8 +397,8 @@ function TimeCardLogsContent({ canEdit = false }: { canEdit?: boolean }) {
                           )}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {log.created_by_usr ? (
-                            <div className="font-medium">{log.created_by_usr.user_email}</div>
+                          {log.users ? (
+                            <div className="font-medium">{log.users.user_email}</div>
                           ) : log.created_by_employee ? (
                             <div className="text-gray-500">Employee #{log.created_by_employee}</div>
                           ) : (

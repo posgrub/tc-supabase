@@ -45,6 +45,12 @@ const PunchInOutPage: React.FC = () => {
   const [completionTime, setCompletionTime] = useState('');
   const [lastPunchedName, setLastPunchedName] = useState('');
   const [lastPunchedStatus, setLastPunchedStatus] = useState('');
+  // Add state for manager approval
+  const [showManagerApproval, setShowManagerApproval] = useState(false);
+  const [managerPin, setManagerPin] = useState('');
+  const [pendingPunchAction, setPendingPunchAction] = useState<'punch_in' | 'punch_out' | null>(null);
+  const [pendingPunchData, setPendingPunchData] = useState<any>(null);
+  const [gracePeriodReason, setGracePeriodReason] = useState('');
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000);
@@ -243,7 +249,18 @@ const PunchInOutPage: React.FC = () => {
         body: JSON.stringify({ pin, restaurant_id: restaurant?.restaurant_id, jobs_id: jobs[selectedJobIndex]?.jobs_id, time_in: timeInIso }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Unknown error');
+      if (!res.ok) {
+        // Check if this is a grace period approval requirement
+        if (res.status === 403 && data.requiresApproval) {
+          setGracePeriodReason(data.reason);
+          setPendingPunchAction('punch_in');
+          setPendingPunchData({ pin, restaurant_id: restaurant?.restaurant_id, jobs_id: jobs[selectedJobIndex]?.jobs_id, time_in: timeInIso });
+          setShowManagerApproval(true);
+          setLoading(false);
+          return;
+        }
+        throw new Error(data.error || 'Unknown error');
+      }
       console.log('Clock In Success:', {
         status: data.status,
         message: data.message,
@@ -294,7 +311,18 @@ const PunchInOutPage: React.FC = () => {
         body: JSON.stringify({ pin, restaurant_id: restaurant?.restaurant_id, time_out: timeOutIso }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Unknown error');
+      if (!res.ok) {
+        // Check if this is a grace period approval requirement
+        if (res.status === 403 && data.requiresApproval) {
+          setGracePeriodReason(data.reason);
+          setPendingPunchAction('punch_out');
+          setPendingPunchData({ pin, restaurant_id: restaurant?.restaurant_id, time_out: timeOutIso });
+          setShowManagerApproval(true);
+          setLoading(false);
+          return;
+        }
+        throw new Error(data.error || 'Unknown error');
+      }
       console.log('Clock Out Success:', {
         status: data.status,
         message: data.message,
@@ -421,6 +449,124 @@ const PunchInOutPage: React.FC = () => {
   };
 
   const handleHours = () => setHours(0);
+
+  const handleManagerApproval = async () => {
+    if (!managerPin || !pendingPunchAction || !pendingPunchData) return;
+    
+    setLoading(true);
+    setMessage(null);
+    
+    try {
+      // Call the manager approval endpoint
+      const res = await fetch(`${API_BASE_URL}/timecards/manager-approval`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          employeePin: pendingPunchData.pin,
+          managerPin,
+          restaurant_id: pendingPunchData.restaurant_id,
+          action: pendingPunchAction,
+          ...pendingPunchData
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Manager approval failed');
+
+      // If manager approval is successful, proceed with the original punch
+      if (pendingPunchAction === 'punch_in') {
+        await handleClockInWithApproval();
+      } else if (pendingPunchAction === 'punch_out') {
+        await handleClockOutWithApproval();
+      }
+
+      // Reset manager approval state
+      setShowManagerApproval(false);
+      setManagerPin('');
+      setPendingPunchAction(null);
+      setPendingPunchData(null);
+      setGracePeriodReason('');
+
+    } catch (err: any) {
+      console.error('Manager Approval Error:', err);
+      setMessage(err.message);
+      setStatus('error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleClockInWithApproval = async () => {
+    if (!pendingPunchData) return;
+    
+    try {
+      const res = await fetch(`${API_BASE_URL}/timecards/punch`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          ...pendingPunchData, 
+          managerApproved: true 
+        }),
+      });
+      
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Clock in failed after approval');
+      
+      setStatus(data.status);
+      setMessage(data.message);
+      setClockedIn(true);
+      setShowPunchModal(false);
+      const name = data.employee && (data.employee.first_name || data.employee.last_name)
+        ? `${data.employee.first_name || ''} ${data.employee.last_name || ''}`.trim()
+        : (employeeName || '');
+      showCompletionScreen(
+        name,
+        'Clocked In (Manager Approved)',
+        nowTz.toFormat('h:mm a')
+      );
+      setPin('');
+    } catch (err: any) {
+      console.error('Clock In with Approval Error:', err);
+      setMessage(err.message);
+      setStatus('error');
+    }
+  };
+
+  const handleClockOutWithApproval = async () => {
+    if (!pendingPunchData) return;
+    
+    try {
+      const res = await fetch(`${API_BASE_URL}/timecards/punch`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          ...pendingPunchData, 
+          managerApproved: true 
+        }),
+      });
+      
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Clock out failed after approval');
+      
+      setStatus(data.status);
+      setMessage(data.message);
+      setClockedIn(false);
+      setShowPunchModal(false);
+      const name = data.employee && (data.employee.first_name || data.employee.last_name)
+        ? `${data.employee.first_name || ''} ${data.employee.last_name || ''}`.trim()
+        : (employeeName || '');
+      showCompletionScreen(
+        name,
+        'Clocked Out (Manager Approved)',
+        nowTz.toFormat('h:mm a')
+      );
+      setPin('');
+    } catch (err: any) {
+      console.error('Clock Out with Approval Error:', err);
+      setMessage(err.message);
+      setStatus('error');
+    }
+  };
 
   const timeZone = settings?.time_zone ? settings.time_zone.replace('_', '/') : 'UTC';
   const nowTz = DateTime.now().setZone(timeZone);
@@ -617,6 +763,59 @@ const PunchInOutPage: React.FC = () => {
               </button>
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Manager Approval Modal */}
+      <Dialog open={showManagerApproval} onOpenChange={setShowManagerApproval}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Manager Approval Required</DialogTitle>
+            <DialogDescription>
+              This punch requires manager approval due to grace period rules.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
+              <p className="text-sm text-yellow-800">
+                <strong>Reason:</strong> {gracePeriodReason}
+              </p>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Manager PIN
+              </label>
+              <input
+                type="password"
+                value={managerPin}
+                onChange={(e) => setManagerPin(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="Enter manager PIN"
+                maxLength={4}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <button
+              onClick={() => {
+                setShowManagerApproval(false);
+                setManagerPin('');
+                setPendingPunchAction(null);
+                setPendingPunchData(null);
+                setGracePeriodReason('');
+              }}
+              className="px-4 py-2 text-gray-600 hover:text-gray-800"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleManagerApproval}
+              disabled={!managerPin || managerPin.length < 4 || loading}
+              className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
+            >
+              {loading ? 'Approving...' : 'Approve'}
+            </button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

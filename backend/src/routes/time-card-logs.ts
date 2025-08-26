@@ -143,7 +143,7 @@ router.get('/:restaurantId', authMiddleware, async (req: Request, res: Response)
     const logs = await prisma.time_card_logs.findMany({
       where: whereClause,
       include: {
-        owner: {
+        employees_time_card_logs_owner_idToemployees: {
           select: {
             first_name: true,
             last_name: true,
@@ -151,7 +151,7 @@ router.get('/:restaurantId', authMiddleware, async (req: Request, res: Response)
             employee_id: true
           }
         },
-        time_card: {
+        time_cards: {
           select: {
             time_card_id: true,
             time_in: true,
@@ -159,7 +159,7 @@ router.get('/:restaurantId', authMiddleware, async (req: Request, res: Response)
             total_time: true
           }
         },
-        created_by_usr: {
+        users: {
           select: {
             user_email: true
           }
@@ -289,7 +289,7 @@ router.get('/:restaurantId/:logId', authMiddleware, async (req: Request, res: Re
         restaurant_id: parseInt(restaurantId)
       },
       include: {
-        owner: {
+        employees_time_card_logs_owner_idToemployees: {
           select: {
             first_name: true,
             last_name: true,
@@ -297,7 +297,7 @@ router.get('/:restaurantId/:logId', authMiddleware, async (req: Request, res: Re
             employee_id: true
           }
         },
-        time_card: {
+        time_cards: {
           select: {
             time_card_id: true,
             time_in: true,
@@ -310,7 +310,7 @@ router.get('/:restaurantId/:logId', authMiddleware, async (req: Request, res: Re
             pay_rate: true
           }
         },
-        created_by_usr: {
+        users: {
           select: {
             user_email: true
           }

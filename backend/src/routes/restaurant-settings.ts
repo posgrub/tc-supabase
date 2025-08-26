@@ -50,6 +50,35 @@ function dateToTimeString(date: Date | string | null): string {
   return `${displayHours}:${minutes.toString().padStart(2, '0')} ${period}`;
 }
 
+// Utility: Convert timezone string to Prisma enum value
+function convertTimezoneToEnum(timezone: string | null): string | null {
+  if (!timezone) return null;
+  
+  // Map common timezone formats to Prisma enum values
+  const timezoneMap: { [key: string]: string } = {
+    'UTC': 'UTC',
+    'US/Eastern': 'US_Eastern',
+    'US/Central': 'US_Central', 
+    'US/Mountain': 'US_Mountain',
+    'US/Pacific': 'US_Pacific',
+    'America/New_York': 'America_New_York',
+    'America/Chicago': 'America_Chicago',
+    'America/Denver': 'America_Denver',
+    'America/Los_Angeles': 'America_Los_Angeles',
+    // Also handle the enum values directly
+    'US_Eastern': 'US_Eastern',
+    'US_Central': 'US_Central',
+    'US_Mountain': 'US_Mountain', 
+    'US_Pacific': 'US_Pacific',
+    'America_New_York': 'America_New_York',
+    'America_Chicago': 'America_Chicago',
+    'America_Denver': 'America_Denver',
+    'America_Los_Angeles': 'America_Los_Angeles'
+  };
+  
+  return timezoneMap[timezone] || null;
+}
+
 // Get restaurant settings
 router.get('/:restaurantId', authMiddleware, async (req: Request, res: Response) => {
   try {
@@ -122,12 +151,6 @@ router.get('/:restaurantId', authMiddleware, async (req: Request, res: Response)
       return res.json(defaultSettings);
     }
 
-    // In the GET route (or after updating), convert automatic_clock_out to 'hh:mm AM/PM' before sending to frontend
-    // (Assume this is after getting 'result' from Prisma)
-    if (settings && settings.automatic_clock_out) {
-      // The line below is incorrect and will be handled later
-    }
-
     // After updating or fetching, make a copy for the response and convert automatic_clock_out to string only in the response
     let responseResult: any = {};
     if (settings) {
@@ -138,6 +161,23 @@ router.get('/:restaurantId', authMiddleware, async (req: Request, res: Response)
         responseResult.automatic_clock_out = settings.automatic_clock_out;
       } else {
         responseResult.automatic_clock_out = '';
+      }
+      
+      // Convert timezone enum back to frontend format
+      if (responseResult.time_zone) {
+        // Convert enum values back to standard timezone format for frontend
+        const timezoneMap: { [key: string]: string } = {
+          'UTC': 'UTC',
+          'US_Eastern': 'US/Eastern',
+          'US_Central': 'US/Central',
+          'US_Mountain': 'US/Mountain', 
+          'US_Pacific': 'US/Pacific',
+          'America_New_York': 'America/New_York',
+          'America_Chicago': 'America/Chicago',
+          'America_Denver': 'America/Denver',
+          'America_Los_Angeles': 'America/Los_Angeles'
+        };
+        responseResult.time_zone = timezoneMap[responseResult.time_zone] || responseResult.time_zone;
       }
     }
 
@@ -224,6 +264,20 @@ router.put('/:restaurantId', authMiddleware, async (req: Request, res: Response)
       }
     }
 
+    // Convert timezone string to Prisma enum value
+    if (settings.time_zone) {
+      console.log('Original timezone from frontend:', settings.time_zone);
+      const convertedTimezone = convertTimezoneToEnum(settings.time_zone);
+      console.log('Converted timezone for Prisma:', convertedTimezone);
+      if (convertedTimezone) {
+        settings.time_zone = convertedTimezone;
+      } else {
+        // If invalid timezone, set to UTC
+        console.log('Invalid timezone, setting to UTC');
+        settings.time_zone = 'UTC';
+      }
+    }
+
     // Log the incoming settings and the final data being sent to Prisma
     console.log('Incoming settings:', settings);
     console.log('Final data being sent to Prisma:', settings);
@@ -246,6 +300,23 @@ router.put('/:restaurantId', authMiddleware, async (req: Request, res: Response)
         responseResult.automatic_clock_out = result.automatic_clock_out;
       } else {
         responseResult.automatic_clock_out = '';
+      }
+      
+      // Convert timezone enum back to frontend format
+      if (responseResult.time_zone) {
+        // Convert enum values back to standard timezone format for frontend
+        const timezoneMap: { [key: string]: string } = {
+          'UTC': 'UTC',
+          'US_Eastern': 'US/Eastern',
+          'US_Central': 'US/Central',
+          'US_Mountain': 'US/Mountain', 
+          'US_Pacific': 'US/Pacific',
+          'America_New_York': 'America/New_York',
+          'America_Chicago': 'America/Chicago',
+          'America_Denver': 'America/Denver',
+          'America_Los_Angeles': 'America/Los_Angeles'
+        };
+        responseResult.time_zone = timezoneMap[responseResult.time_zone] || responseResult.time_zone;
       }
     }
 

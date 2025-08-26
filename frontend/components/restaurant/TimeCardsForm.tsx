@@ -221,7 +221,9 @@ const TimeCardsForm: React.FC<TimeCardsFormProps> = ({ restaurantId, canEdit = f
                 }
               }
             }
-            return { ...emp, jobs: jobsArr };
+            // Ensure owner_id is set from employee_id if not present
+            const owner_id = emp.owner_id || emp.employee_id || emp.id;
+            return { ...emp, owner_id: parseInt(owner_id), jobs: jobsArr };
           });
         } else {
           // For other statuses, only show active employees
@@ -241,12 +243,25 @@ const TimeCardsForm: React.FC<TimeCardsFormProps> = ({ restaurantId, canEdit = f
                 }
               }
             }
-            return { ...emp, jobs: jobsArr };
+            // Ensure owner_id is set from employee_id if not present
+            const owner_id = emp.owner_id || emp.employee_id || emp.id;
+            return { ...emp, owner_id: parseInt(owner_id), jobs: jobsArr };
           });
         }
         
-        setEmployees(employeesList);
-        setFilteredEmployees(employeesList);
+        // Remove duplicates based on owner_id
+        const uniqueEmployees = employeesList.filter((emp, index, self) => 
+          index === self.findIndex(e => e.owner_id === emp.owner_id)
+        );
+        
+        console.log('Original employees count:', employeesList.length);
+        console.log('Unique employees count:', uniqueEmployees.length);
+        if (employeesList.length !== uniqueEmployees.length) {
+          console.warn('Duplicate employees found and removed');
+        }
+        
+        setEmployees(uniqueEmployees);
+        setFilteredEmployees(uniqueEmployees);
         // Automatically select the first employee if available
         if (employeesList.length > 0) {
           handleEmployeeSelect(employeesList[0]);
@@ -316,36 +331,43 @@ const TimeCardsForm: React.FC<TimeCardsFormProps> = ({ restaurantId, canEdit = f
     }
   }, [dateRange.from, dateRange.to]);
 
-  // 1. Fetch all time cards only when needed (for time_clock or job filter)
+  // 1. Fetch all time cards when component mounts and when needed
   useEffect(() => {
-    if ((status === 'time_clock' || selectedJobFilter) && dateRange.from && dateRange.to) {
+    if (dateRange.from && dateRange.to) {
+      console.log('Fetching all time cards for initial load');
       fetchAllTimeCardsForPeriod(dateRange.from, dateRange.to);
     }
     // eslint-disable-next-line
-  }, [status, selectedJobFilter, dateRange.from, dateRange.to, restaurantId]);
+  }, [dateRange.from, dateRange.to, restaurantId]);
 
   // 2. Filter employees when relevant data changes (but NOT when allTimeCards changes)
   useEffect(() => {
     console.log('Status filter:', status);
+    console.log('Job filter:', selectedJobFilter);
     console.log('Date range:', dateRange.from, dateRange.to);
+    console.log('Employees count:', employees.length);
+    console.log('All time cards count:', allTimeCards.length);
+    
+    // Don't filter if we don't have the necessary data yet
+    if (!dateRange.from || !dateRange.to || employees.length === 0) {
+      console.log('Skipping filter - missing required data');
+      return;
+    }
+    
     const filterEmployees = () => {
       // Helper to check if date range is valid
       const isValidDateRange = dateRange.from && dateRange.to && !isNaN(new Date(dateRange.from).getTime()) && !isNaN(new Date(dateRange.to).getTime());
       let filtered: Employee[];
       
-      // Show all employees if status is 'none' and no job filter is selected
-      if (status === 'none' && !selectedJobFilter) {
-        filtered = employees;
-      } else if (selectedJobFilter) {
-        // ... existing job filter logic ...
+      // Step 1: Apply job filter first (if selected)
+      if (selectedJobFilter) {
+        // Only show employees who have time cards for the selected job
         const employeeMap = new Map(employees.map(e => [String(e.employee_id), e]));
-        const relevantTimeCards = allTimeCards.filter(tc =>
-          String(tc.jobs_id) === selectedJobFilter &&
-          (status === 'on_clock' ? true : // For on_clock, ignore date range
-            (!dateRange.from || new Date(tc.time_in) >= new Date(dateRange.from)) &&
-            (!dateRange.to || new Date(tc.time_in) <= new Date(dateRange.to)))
+        const relevantTimeCards = allTimeCards.filter(tc => 
+          String(tc.jobs_id) === selectedJobFilter
         );
-        const mergedEmployees = Array.from(
+        
+        const employeesWithJob = Array.from(
           new Set(relevantTimeCards.map(tc => String(tc.owner_id)))
         ).map(ownerId => {
           const emp = employeeMap.get(ownerId);
@@ -358,66 +380,46 @@ const TimeCardsForm: React.FC<TimeCardsFormProps> = ({ restaurantId, canEdit = f
             jobs: [],
           };
         });
-        filtered = mergedEmployees;
+        filtered = employeesWithJob;
       } else {
-        // ... existing logic for other statuses ...
-        const employeeMap = new Map(employees.map(e => [String(e.employee_id), e]));
-        const mergedEmployees = Array.from(
-          new Set(allTimeCards.map(tc => String(tc.owner_id)))
-        ).map(ownerId => {
-          const emp = employeeMap.get(ownerId);
-          return emp || {
-            owner_id: Number(ownerId),
-            employee_id: String(ownerId),
-            first_name: '(Unknown)',
-            last_name: '(Unknown)',
-            status: 'Inactive' as 'Inactive',
-            jobs: [],
-          };
-        });
-        filtered = mergedEmployees;
+        // No job filter - show all employees
+        filtered = employees;
       }
-
-      // 2. Apply status filter to the result of the job filter
-      if (status === 'on_clock') {
-        filtered = employees.filter(emp => {
+      
+      // Step 2: Apply status filter to the result of the job filter
+      if (status === 'none') {
+        // No status filter - keep current filtered list
+        // (already filtered by job if applicable)
+      } else if (status === 'on_clock') {
+        // Only employees currently on the clock
+        filtered = filtered.filter(emp => {
           return allTimeCards.some(tc => {
-            const isSameEmp = String(tc.owner_id) === String(emp.employee_id);
+            const isSameEmp = String(tc.owner_id) === String(emp.owner_id);
             const isOpen = tc.time_in && !tc.time_out;
-            const inRange = tc.time_in && new Date(tc.time_in) >= new Date(dateRange.from) && new Date(tc.time_in) <= new Date(dateRange.to);
             const jobMatch = !selectedJobFilter || String(tc.jobs_id) === selectedJobFilter;
-            return isSameEmp && isOpen && inRange && jobMatch;
+            return isSameEmp && isOpen && jobMatch;
           });
         });
       } else if (status === 'off_clock') {
-        filtered = employees.filter(emp => {
-          // Only consider time cards for the selected job (if any)
+        // Only employees not currently on the clock
+        filtered = filtered.filter(emp => {
           const empTimeCards = allTimeCards.filter(tc => {
-            const isSameEmp = String(tc.owner_id) === String(emp.employee_id);
+            const isSameEmp = String(tc.owner_id) === String(emp.owner_id);
             const jobMatch = !selectedJobFilter || String(tc.jobs_id) === selectedJobFilter;
             return isSameEmp && jobMatch;
           });
+          
           if (empTimeCards.length === 0) return true;
-
-          if (!(dateRange.from && dateRange.to && !isNaN(new Date(dateRange.from).getTime()) && !isNaN(new Date(dateRange.to).getTime()))) {
-            return empTimeCards.every(tc => tc.time_out);
-          }
-
-          // Find all open time cards for this employee for the selected job that overlap the date range
-          const openCards = empTimeCards.filter(tc => {
-            const isOpen = tc.time_in && !tc.time_out;
-            if (!isOpen) return false;
-            const cardStart = new Date(tc.time_in);
-            const rangeEnd = new Date(dateRange.to);
-            return cardStart <= rangeEnd;
-          });
-          return openCards.length === 0;
+          
+          // Check if employee has any open time cards
+          const hasOpenTimeCard = empTimeCards.some(tc => tc.time_in && !tc.time_out);
+          return !hasOpenTimeCard;
         });
       } else if (status === 'time_clock') {
-        filtered = employees.filter(emp => {
-          // Only consider time cards for the selected job (if any)
+        // Only employees who worked during the pay period
+        filtered = filtered.filter(emp => {
           return allTimeCards.some(tc => {
-            const isSameEmp = String(tc.owner_id) === String(emp.employee_id);
+            const isSameEmp = String(tc.owner_id) === String(emp.owner_id);
             const inRange = tc.time_in && new Date(tc.time_in) >= new Date(dateRange.from) && new Date(tc.time_in) <= new Date(dateRange.to);
             const jobMatch = !selectedJobFilter || String(tc.jobs_id) === selectedJobFilter;
             return isSameEmp && inRange && jobMatch;
@@ -425,8 +427,30 @@ const TimeCardsForm: React.FC<TimeCardsFormProps> = ({ restaurantId, canEdit = f
         });
       }
 
-      setFilteredEmployees(filtered);
+      console.log('Filtered employees count:', filtered.length);
       console.log('Final filtered employees:', filtered.map(e => e.first_name + ' ' + e.last_name));
+      
+      // Fallback: if no filters are applied and result is empty, show all employees
+      if (filtered.length === 0 && status === 'none' && !selectedJobFilter) {
+        console.log('No filters applied and result empty, showing all employees');
+        filtered = employees;
+      }
+      
+      // If no employees are found after filtering, clear the selected employee and time cards
+      if (filtered.length === 0) {
+        console.log('No employees found after filtering, clearing selection');
+        setSelectedEmployee(null);
+        setTimeCards([]);
+        setSelectedTimeCard(null);
+      } else if (selectedEmployee && !filtered.some(emp => emp.owner_id === selectedEmployee.owner_id)) {
+        // If the currently selected employee is not in the filtered list, clear the selection
+        console.log('Selected employee not in filtered list, clearing selection');
+        setSelectedEmployee(null);
+        setTimeCards([]);
+        setSelectedTimeCard(null);
+      }
+      
+      setFilteredEmployees(filtered);
     };
 
     filterEmployees();
@@ -437,6 +461,19 @@ const TimeCardsForm: React.FC<TimeCardsFormProps> = ({ restaurantId, canEdit = f
     const fetchJobsData = async () => {
       try {
         const data = await fetchData(`/api/jobs/${restaurantId}`);
+        console.log('Fetched jobs data:', data);
+        
+        // Check for duplicate jobs_id values
+        const jobIds = data.map(job => job.jobs_id);
+        const uniqueJobIds = [...new Set(jobIds)];
+        if (jobIds.length !== uniqueJobIds.length) {
+          console.warn('Duplicate job IDs found:', {
+            total: jobIds.length,
+            unique: uniqueJobIds.length,
+            duplicates: jobIds.filter((id, index) => jobIds.indexOf(id) !== index)
+          });
+        }
+        
         setJobs(data);
       } catch (err) {
         console.error('Error fetching jobs:', err);
@@ -576,12 +613,12 @@ const TimeCardsForm: React.FC<TimeCardsFormProps> = ({ restaurantId, canEdit = f
 
       console.log('Mapped Employee Jobs:', employeeJobs);
 
-      // Update the employee object with the jobs and owner_id
-      const updatedEmployee = {
-        ...employee,
-        owner_id: parseInt(employee.employee_id), // Make sure we're using employee_id as owner_id
-        jobs: employeeJobs
-      };
+             // Update the employee object with the jobs and owner_id
+       const updatedEmployee = {
+         ...employee,
+         owner_id: employee.owner_id || parseInt(employee.employee_id), // Use existing owner_id or fallback to employee_id
+         jobs: employeeJobs
+       };
       console.log('Updated Employee Object:', updatedEmployee);
       
       setSelectedEmployee(updatedEmployee);
@@ -707,12 +744,12 @@ const TimeCardsForm: React.FC<TimeCardsFormProps> = ({ restaurantId, canEdit = f
     }
   };
 
-  // Helper function to format time to hh:mm AM/PM
+  // Helper function to format time to HH:mm (24-hour format for time inputs)
   const formatTimeForInput = (date: string) => {
     if (!date) return '';
     try {
       const parsedDate = new Date(date);
-      return format(parsedDate, 'hh:mm a');
+      return format(parsedDate, 'HH:mm');
     } catch (err) {
       console.error('Error formatting time:', err);
       return '';
@@ -1357,18 +1394,21 @@ const TimeCardsForm: React.FC<TimeCardsFormProps> = ({ restaurantId, canEdit = f
               className="w-full"
             >
               <option value="">All Jobs</option>
-              {jobs.map((job) => (
-                <option key={job.jobs_id} value={job.jobs_id.toString()}>
-                  {job.name}
-                </option>
-              ))}
+              {jobs.map((job, index) => {
+                console.log(`Rendering job option ${index}:`, { jobs_id: job.jobs_id, name: job.name });
+                return (
+                  <option key={`${job.jobs_id}-${index}`} value={job.jobs_id.toString()}>
+                    {job.name}
+                  </option>
+                );
+              })}
             </Select>
             <div className="text-xs text-gray-500 mt-1">Specify a Job to view Time Cards for the employees with the selected Job.</div>
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1 flex items-center gap-1">
               Status
-              <span title="\nOn Clock: Only employees currently on the clock are shown.\nOff Clock: Only employees not on the clock are shown.\nTime Clock: Only employees who worked during the pay period are shown.\nNone: All employees (after job filter) are shown." className="ml-1 text-gray-400 cursor-pointer" style={{fontSize: '1.1em'}}>
+              <span title="On Clock: Only employees that are currently on the clock are included in the Employee List.&#10;Off Clock: Only employees that are not on the clock are included in the Employee List.&#10;Time Clock: Only employees that worked during the pay period are included in the Employee List.&#10;None: All employees (after job filter) are shown." className="ml-1 text-gray-400 cursor-pointer" style={{fontSize: '1.1em'}}>
                 ⓘ
               </span>
             </label>
@@ -1397,6 +1437,11 @@ const TimeCardsForm: React.FC<TimeCardsFormProps> = ({ restaurantId, canEdit = f
                 Selected: {selectedEmployee.first_name} {selectedEmployee.last_name}
               </div>
             )}
+            {filteredEmployees.length === 0 && (
+              <div className="mt-2 bg-gray-50 p-2 rounded text-sm text-gray-600">
+                No employee selected
+              </div>
+            )}
           </div>
           <div className="h-[calc(100%-5rem)] overflow-y-auto">
             {loading ? (
@@ -1413,12 +1458,25 @@ const TimeCardsForm: React.FC<TimeCardsFormProps> = ({ restaurantId, canEdit = f
               </div>
             ) : (
               <div className="divide-y">
-                {filteredEmployees.map((emp) => {
+                {filteredEmployees.map((emp, index) => {
                   // Use allTimeCards for on_clock status and green dot
                   const isOnClock = allTimeCards.some(tc => tc.owner_id === emp.owner_id && tc.time_in && !tc.time_out);
+                  
+                  // Create a more robust unique key that handles undefined values
+                  const ownerId = emp.owner_id || emp.employee_id || emp.id || index;
+                  const uniqueKey = `${ownerId}-${emp.employee_id || 'unknown'}-${emp.first_name || 'unknown'}-${emp.last_name || 'unknown'}-${index}`;
+                  
+                  console.log(`Rendering employee ${index}:`, { 
+                    owner_id: emp.owner_id, 
+                    employee_id: emp.employee_id, 
+                    name: `${emp.first_name} ${emp.last_name}`,
+                    key: uniqueKey,
+                    fallback_owner_id: ownerId
+                  });
+                  
                   return (
                     <button
-                      key={emp.owner_id}
+                      key={uniqueKey}
                       onClick={() => handleEmployeeSelect(emp)}
                       className={`w-full text-left px-4 py-3 hover:bg-gray-50 transition-colors ${
                         selectedEmployee?.owner_id === emp.owner_id 
@@ -1432,7 +1490,7 @@ const TimeCardsForm: React.FC<TimeCardsFormProps> = ({ restaurantId, canEdit = f
                           {isOnClock && <span title="On Clock" className="inline-block w-2.5 h-2.5 rounded-full bg-green-500" />}
                         </span>
                         {isOnClock && (
-                          <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full">
+                          <span title="On Clock" className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full">
                             On Clock
                           </span>
                         )}
@@ -1449,14 +1507,29 @@ const TimeCardsForm: React.FC<TimeCardsFormProps> = ({ restaurantId, canEdit = f
         <div className="w-1/4 bg-white rounded-lg shadow">
           <div className="p-4 border-b">
             <h3 className="font-semibold text-gray-900">Time Cards</h3>
-            <div className="text-sm text-gray-500 mt-1">
-              {selectedEmployee && `${selectedEmployee.first_name} ${selectedEmployee.last_name}`}
-            </div>
+            {selectedEmployee && timeCards.length > 0 && (
+              <div className="text-sm text-gray-500 mt-1">
+                {selectedEmployee.first_name} {selectedEmployee.last_name}
+              </div>
+            )}
+            {selectedEmployee && timeCards.length === 0 && (
+              <div className="text-sm text-gray-500 mt-1">
+                No time cards
+              </div>
+            )}
+            {!selectedEmployee && (
+              <div className="text-sm text-gray-500 mt-1">
+                Select an employee to view time cards
+              </div>
+            )}
           </div>
           <div className="h-[calc(100%-5rem)] overflow-y-auto">
             {!selectedEmployee ? (
               <div className="flex items-center justify-center h-full text-gray-500">
-                <p>Select an employee to view time cards</p>
+                <div className="text-center">
+                  <p className="text-lg font-medium mb-2">No Employee Selected</p>
+                  <p className="text-sm">Please select an employee from the list to view their time cards.</p>
+                </div>
               </div>
             ) : timeCards.length === 0 ? (
               <div className="flex items-center justify-center h-full text-gray-500">
@@ -1502,193 +1575,210 @@ const TimeCardsForm: React.FC<TimeCardsFormProps> = ({ restaurantId, canEdit = f
         <div className="w-2/4 bg-white rounded-lg shadow">
           <div className="p-4 border-b">
             <h3 className="font-semibold text-gray-900">Time Card Details</h3>
+            {!selectedEmployee && (
+              <div className="text-sm text-gray-500 mt-1">
+                Select an employee to manage time cards
+              </div>
+            )}
           </div>
           <div className="p-4 h-[calc(100%-5rem)] overflow-y-auto">
-            <form id="timecard-form" onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-              <div className="grid grid-cols-2 gap-x-6 gap-y-4">
-                {/* Job Selection */}
-                <div className="col-span-2">
-                  <h4 className="font-medium text-gray-900 mb-3">Job Details</h4>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm text-gray-700 mb-1">Job</label>
-                      <Select 
-                        {...register('jobs_id')} 
-                        onChange={handleJobChange}
-                        disabled={!selectedEmployee || !canEdit}
-                        className="w-full"
-                      >
-                        <option value="">Select a job</option>
-                        {selectedEmployee?.jobs?.map((job) => (
-                          <option 
-                            key={job.id} 
-                            value={job.id.toString()}
-                            data-pay-rate={job.pay_rate}
-                          >
-                            {job.job_name} - ${job.pay_rate}/hr
-                          </option>
-                        ))}
-                      </Select>
-                    </div>
-                    <div>
-                      <label className="block text-sm text-gray-700 mb-1">Pay Rate</label>
-                      <Input 
-                        type="number" 
-                        step="0.01" 
-                        {...register('pay_rate')} 
-                        readOnly 
-                        className="w-full bg-gray-50" 
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Time In/Out Section */}
-                <div className="col-span-2">
-                  <h4 className="font-medium text-gray-900 mb-3">Clock In/Out</h4>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm text-gray-700 mb-1">Date In</label>
-                      <Input
-                        type="date"
-                        {...register('date_in')}
-                        className="w-full"
-                        disabled={!canEdit}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm text-gray-700 mb-1">Time In</label>
-                      <Input
-                        type="time"
-                        step="60"
-                        {...register('time_in')}
-                        className="w-full"
-                        disabled={!canEdit}
-                        onFocus={e => {
-                          if (!e.target.value) setValue('time_in', getCurrentTimeInRestaurantTZ());
-                        }}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm text-gray-700 mb-1">Date Out</label>
-                      <Input
-                        type="date"
-                        {...register('date_out')}
-                        className="w-full"
-                        disabled={!canEdit}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm text-gray-700 mb-1">Time Out</label>
-                      <Input
-                        type="time"
-                        step="60"
-                        {...register('time_out')}
-                        className="w-full"
-                        disabled={!canEdit}
-                        onFocus={e => {
-                          if (!e.target.value) setValue('time_out', getCurrentTimeInRestaurantTZ());
-                        }}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Breaks Section */}
-                <div className="col-span-2">
-                  <h4 className="font-medium text-gray-900 mb-3">Breaks</h4>
-                  <div className="mb-2 text-xs text-gray-500">If any manual override fields are filled, they will be used for break time calculation. Otherwise, auto breaks from punch in/out are used.</div>
-                  {/* Auto Breaks (from Punch In/Out) */}
-                  <div className={`p-3 rounded-lg mb-4 border-2 ${watch('break1_new_time_in') || watch('break1_new_time_out') || watch('break2_new_time_in') || watch('break2_new_time_out') ? 'border-gray-200 bg-gray-50' : 'border-blue-500 bg-blue-50'}`}>
-                    <div className="font-semibold text-sm mb-2">Auto Breaks (from Punch In/Out)</div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-xs text-gray-700 mb-1">Break 1 On (Auto)</label>
-                        <Input type="time" step="60" {...register('break1_time_in')} className="w-full text-lg" readOnly tabIndex={-1} />
-                      </div>
-                      <div>
-                        <label className="block text-xs text-gray-700 mb-1">Break 1 Off (Auto)</label>
-                        <Input type="time" step="60" {...register('break1_time_out')} className="w-full text-lg" readOnly tabIndex={-1} />
-                      </div>
-                      <div>
-                        <label className="block text-xs text-gray-700 mb-1">Break 2 On (Auto)</label>
-                        <Input type="time" step="60" {...register('break2_time_in')} className="w-full text-lg" readOnly tabIndex={-1} />
-                      </div>
-                      <div>
-                        <label className="block text-xs text-gray-700 mb-1">Break 2 Off (Auto)</label>
-                        <Input type="time" step="60" {...register('break2_time_out')} className="w-full text-lg" readOnly tabIndex={-1} />
-                      </div>
-                    </div>
-                  </div>
-                  {/* Manual Break Overrides (Manager Edit) */}
-                  <div className={`p-3 rounded-lg border-2 ${watch('break1_new_time_in') || watch('break1_new_time_out') || watch('break2_new_time_in') || watch('break2_new_time_out') ? 'border-green-500 bg-green-50' : 'border-gray-200 bg-gray-50'}`}>
-                    <div className="font-semibold text-sm mb-2">Manual Break Overrides (Manager Edit)</div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-xs text-gray-700 mb-1">Break 1 On (Manual)</label>
-                        <Input type="time" step="60" {...register('break1_new_time_in')} className="w-full text-lg" disabled={!canEdit} />
-                      </div>
-                      <div>
-                        <label className="block text-xs text-gray-700 mb-1">Break 1 Off (Manual)</label>
-                        <Input type="time" step="60" {...register('break1_new_time_out')} className="w-full text-lg" disabled={!canEdit} />
-                      </div>
-                      <div>
-                        <label className="block text-xs text-gray-700 mb-1">Break 2 On (Manual)</label>
-                        <Input type="time" step="60" {...register('break2_new_time_in')} className="w-full text-lg" disabled={!canEdit} />
-                      </div>
-                      <div>
-                        <label className="block text-xs text-gray-700 mb-1">Break 2 Off (Manual)</label>
-                        <Input type="time" step="60" {...register('break2_new_time_out')} className="w-full text-lg" disabled={!canEdit} />
-                      </div>
-                    </div>
-                  </div>
-                  <div className="mt-2 text-xs text-gray-500">Manual overrides are for manager use only. If any manual break is set, it will be used for break time calculation and reporting.</div>
-                </div>
-
-                {/* Adjustments Section */}
-                <div className="col-span-2">
-                  <h4 className="font-medium text-gray-900 mb-3">Adjustments</h4>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm text-gray-700 mb-1">Adjustment 1</label>
-                      <Input type="number" step="0.01" {...register('adjustment1')} className="w-full" disabled={!canEdit} />
-                    </div>
-                    <div>
-                      <label className="block text-sm text-gray-700 mb-1">Adjustment 2</label>
-                      <Input type="number" step="0.01" {...register('adjustment2')} className="w-full" disabled={!canEdit} />
-                    </div>
-                    <div>
-                      <label className="block text-sm text-gray-700 mb-1">Adjustment 3</label>
-                      <Input type="number" step="0.01" {...register('adjustment3')} className="w-full" disabled={!canEdit} />
-                    </div>
-                    <div>
-                      <label className="block text-sm text-gray-700 mb-1">Adjustment 4</label>
-                      <Input type="number" step="0.01" {...register('adjustment4')} className="w-full" disabled={!canEdit} />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Total Hours */}
-                <div className="col-span-2">
-                  <h4 className="font-medium text-gray-900 mb-3">Summary</h4>
-                  <div>
-                    <label className="block text-sm text-gray-700 mb-1">Total Hours</label>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      readOnly
-                      value={calculateTotalHours()}
-                      className="w-full bg-gray-50"
-                    />
-                  </div>
+            {!selectedEmployee ? (
+              <div className="flex items-center justify-center h-full text-gray-500">
+                <div className="text-center">
+                  <p className="text-lg font-medium mb-2">No Employee Selected</p>
+                  <p className="text-sm">Please select an employee from the list to manage their time cards.</p>
                 </div>
               </div>
+            ) : (
+              <form id="timecard-form" onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+                <div className="grid grid-cols-2 gap-x-6 gap-y-4">
+                  {/* Job Selection */}
+                  <div className="col-span-2">
+                    <h4 className="font-medium text-gray-900 mb-3">Job Details</h4>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm text-gray-700 mb-1">Job</label>
+                        <Select 
+                          {...register('jobs_id')} 
+                          onChange={handleJobChange}
+                          disabled={!selectedEmployee || !canEdit}
+                          className="w-full"
+                        >
+                          <option value="">Select a job</option>
+                          {selectedEmployee?.jobs?.map((job, index) => {
+                            console.log(`Rendering employee job option ${index}:`, { id: job.id, name: job.job_name, pay_rate: job.pay_rate });
+                            return (
+                              <option 
+                                key={`${job.id}-${index}`} 
+                                value={job.id.toString()}
+                                data-pay-rate={job.pay_rate}
+                              >
+                                {job.job_name} - ${job.pay_rate}/hr
+                              </option>
+                            );
+                          })}
+                        </Select>
+                      </div>
+                      <div>
+                        <label className="block text-sm text-gray-700 mb-1">Pay Rate</label>
+                        <Input 
+                          type="number" 
+                          step="0.01" 
+                          {...register('pay_rate')} 
+                          readOnly 
+                          className="w-full bg-gray-50" 
+                        />
+                      </div>
+                    </div>
+                  </div>
 
-              {/* Form Actions */}
-              <div className="flex justify-end gap-3 pt-4 border-t">
-                {/* Removed Clear and Save Time Card buttons */}
-              </div>
-            </form>
+                  {/* Time In/Out Section */}
+                  <div className="col-span-2">
+                    <h4 className="font-medium text-gray-900 mb-3">Clock In/Out</h4>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm text-gray-700 mb-1">Date In</label>
+                        <Input
+                          type="date"
+                          {...register('date_in')}
+                          className="w-full"
+                          disabled={!canEdit}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm text-gray-700 mb-1">Time In</label>
+                        <Input
+                          type="time"
+                          step="60"
+                          {...register('time_in')}
+                          className="w-full"
+                          disabled={!canEdit}
+                          onFocus={e => {
+                            if (!e.target.value) setValue('time_in', getCurrentTimeInRestaurantTZ());
+                          }}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm text-gray-700 mb-1">Date Out</label>
+                        <Input
+                          type="date"
+                          {...register('date_out')}
+                          className="w-full"
+                          disabled={!canEdit}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm text-gray-700 mb-1">Time Out</label>
+                        <Input
+                          type="time"
+                          step="60"
+                          {...register('time_out')}
+                          className="w-full"
+                          disabled={!canEdit}
+                          onFocus={e => {
+                            if (!e.target.value) setValue('time_out', getCurrentTimeInRestaurantTZ());
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Breaks Section */}
+                  <div className="col-span-2">
+                    <h4 className="font-medium text-gray-900 mb-3">Breaks</h4>
+                    <div className="mb-2 text-xs text-gray-500">If any manual override fields are filled, they will be used for break time calculation. Otherwise, auto breaks from punch in/out are used.</div>
+                    {/* Auto Breaks (from Punch In/Out) */}
+                    <div className={`p-3 rounded-lg mb-4 border-2 ${watch('break1_new_time_in') || watch('break1_new_time_out') || watch('break2_new_time_in') || watch('break2_new_time_out') ? 'border-gray-200 bg-gray-50' : 'border-blue-500 bg-blue-50'}`}>
+                      <div className="font-semibold text-sm mb-2">Auto Breaks (from Punch In/Out)</div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-xs text-gray-700 mb-1">Break 1 On (Auto)</label>
+                          <Input type="time" step="60" {...register('break1_time_in')} className="w-full text-lg" readOnly tabIndex={-1} />
+                        </div>
+                        <div>
+                          <label className="block text-xs text-gray-700 mb-1">Break 1 Off (Auto)</label>
+                          <Input type="time" step="60" {...register('break1_time_out')} className="w-full text-lg" readOnly tabIndex={-1} />
+                        </div>
+                        <div>
+                          <label className="block text-xs text-gray-700 mb-1">Break 2 On (Auto)</label>
+                          <Input type="time" step="60" {...register('break2_time_in')} className="w-full text-lg" readOnly tabIndex={-1} />
+                        </div>
+                        <div>
+                          <label className="block text-xs text-gray-700 mb-1">Break 2 Off (Auto)</label>
+                          <Input type="time" step="60" {...register('break2_time_out')} className="w-full text-lg" readOnly tabIndex={-1} />
+                        </div>
+                      </div>
+                    </div>
+                    {/* Manual Break Overrides (Manager Edit) */}
+                    <div className={`p-3 rounded-lg border-2 ${watch('break1_new_time_in') || watch('break1_new_time_out') || watch('break2_new_time_in') || watch('break2_new_time_out') ? 'border-green-500 bg-green-50' : 'border-gray-200 bg-gray-50'}`}>
+                      <div className="font-semibold text-sm mb-2">Manual Break Overrides (Manager Edit)</div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-xs text-gray-700 mb-1">Break 1 On (Manual)</label>
+                          <Input type="time" step="60" {...register('break1_new_time_in')} className="w-full text-lg" disabled={!canEdit} />
+                        </div>
+                        <div>
+                          <label className="block text-xs text-gray-700 mb-1">Break 1 Off (Manual)</label>
+                          <Input type="time" step="60" {...register('break1_new_time_out')} className="w-full text-lg" disabled={!canEdit} />
+                        </div>
+                        <div>
+                          <label className="block text-xs text-gray-700 mb-1">Break 2 On (Manual)</label>
+                          <Input type="time" step="60" {...register('break2_new_time_in')} className="w-full text-lg" disabled={!canEdit} />
+                        </div>
+                        <div>
+                          <label className="block text-xs text-gray-700 mb-1">Break 2 Off (Manual)</label>
+                          <Input type="time" step="60" {...register('break2_new_time_out')} className="w-full text-lg" disabled={!canEdit} />
+                        </div>
+                      </div>
+                    </div>
+                    <div className="mt-2 text-xs text-gray-500">Manual overrides are for manager use only. If any manual break is set, it will be used for break time calculation and reporting.</div>
+                  </div>
+
+                  {/* Adjustments Section */}
+                  <div className="col-span-2">
+                    <h4 className="font-medium text-gray-900 mb-3">Adjustments</h4>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm text-gray-700 mb-1">Adjustment 1</label>
+                        <Input type="number" step="0.01" {...register('adjustment1')} className="w-full" disabled={!canEdit} />
+                      </div>
+                      <div>
+                        <label className="block text-sm text-gray-700 mb-1">Adjustment 2</label>
+                        <Input type="number" step="0.01" {...register('adjustment2')} className="w-full" disabled={!canEdit} />
+                      </div>
+                      <div>
+                        <label className="block text-sm text-gray-700 mb-1">Adjustment 3</label>
+                        <Input type="number" step="0.01" {...register('adjustment3')} className="w-full" disabled={!canEdit} />
+                      </div>
+                      <div>
+                        <label className="block text-sm text-gray-700 mb-1">Adjustment 4</label>
+                        <Input type="number" step="0.01" {...register('adjustment4')} className="w-full" disabled={!canEdit} />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Total Hours */}
+                  <div className="col-span-2">
+                    <h4 className="font-medium text-gray-900 mb-3">Summary</h4>
+                    <div>
+                      <label className="block text-sm text-gray-700 mb-1">Total Hours</label>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        readOnly
+                        value={calculateTotalHours()}
+                        className="w-full bg-gray-50"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Form Actions */}
+                <div className="flex justify-end gap-3 pt-4 border-t">
+                  {/* Removed Clear and Save Time Card buttons */}
+                </div>
+              </form>
+            )}
           </div>
         </div>
 

@@ -19,18 +19,34 @@ export async function logTimeCardAction(
   userAgent: string | null = null
 ): Promise<bigint> {
   try {
-    const result = await prisma.$queryRaw<[{ log_id: bigint }]>
-      `SELECT log_time_card_action(
+    // Debug logging to see exact values and types
+    console.log('=== LOGGING DEBUG ===');
+    console.log('timeCardId:', timeCardId, 'type:', typeof timeCardId);
+    console.log('restaurantId:', restaurantId, 'type:', typeof restaurantId);
+    console.log('ownerId:', ownerId, 'type:', typeof ownerId);
+    console.log('actionType:', actionType, 'type:', typeof actionType);
+    console.log('actionDetails:', actionDetails, 'type:', typeof actionDetails);
+    console.log('createdByEmployee:', createdByEmployee, 'type:', typeof createdByEmployee);
+    console.log('createdByUser:', createdByUser, 'type:', typeof createdByUser);
+    console.log('ipAddress:', ipAddress, 'type:', typeof ipAddress);
+    console.log('userAgent:', userAgent, 'type:', typeof userAgent);
+    
+    console.log('=== END DEBUG ===');
+    
+    // Use explicit type casting to match PostgreSQL function signature exactly
+    const result = await prisma.$queryRaw<[{ log_id: bigint }]>`
+      SELECT log_time_card_action(
         ${timeCardId}::bigint,
         ${restaurantId}::int,
         ${ownerId}::int,
-        ${actionType}::varchar,
+        ${actionType}::varchar(50),
         ${JSON.stringify(actionDetails)}::jsonb,
         ${createdByEmployee}::int,
         ${createdByUser}::bigint,
-        ${ipAddress}::varchar,
+        ${ipAddress}::varchar(45),
         ${userAgent}::text
-      ) as log_id`;
+      ) as log_id
+    `;
     return result[0].log_id;
   } catch (error) {
     console.error('Logging error:', error);
@@ -49,17 +65,46 @@ export async function logEmployeeAction(
   ipAddress: string | null = null,
   userAgent: string | null = null
 ): Promise<bigint> {
-  return logTimeCardAction(
-    timeCardId,
-    restaurantId,
-    employeeId,
-    actionType,
-    actionDetails,
-    employeeId, // createdByEmployee
-    null, // createdByUser
-    ipAddress,
-    userAgent
-  );
+  try {
+    // Get employee details for better logging
+    const employee = await prisma.employees.findUnique({
+      where: { employee_id: employeeId },
+      select: { first_name: true, last_name: true, nickname: true }
+    });
+    
+    // Enhance action details with employee info
+    const enhancedActionDetails = {
+      ...actionDetails,
+      employee_name: employee ? `${employee.first_name || ''} ${employee.last_name || ''}`.trim() : 'Unknown',
+      employee_nickname: employee?.nickname || null
+    };
+    
+    return logTimeCardAction(
+      timeCardId,
+      restaurantId,
+      employeeId,
+      actionType,
+      enhancedActionDetails,
+      employeeId, // createdByEmployee
+      null, // createdByUser
+      ipAddress,
+      userAgent
+    );
+  } catch (error) {
+    console.error('Error getting employee details for logging:', error);
+    // Fallback to basic logging if employee lookup fails
+    return logTimeCardAction(
+      timeCardId,
+      restaurantId,
+      employeeId,
+      actionType,
+      actionDetails,
+      employeeId, // createdByEmployee
+      null, // createdByUser
+      ipAddress,
+      userAgent
+    );
+  }
 }
 
 // Log user actions (admin/manager operations)

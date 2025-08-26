@@ -103,6 +103,10 @@ This document outlines all the working pages in the application, from users to e
   - Set pay rates
   - Define job requirements
   - Assign employees to jobs
+  - Configure grace periods for clock in/out
+  - Set break requirements and durations
+  - Configure overtime rates and rules
+  - **Shortcuts**: Configure 8 most common shift times for scheduling
 
 ### 8. Employees Page (`/dashboard/employees`)
 - **Location**: `frontend/pages/dashboard/employees.tsx`
@@ -119,8 +123,8 @@ This document outlines all the working pages in the application, from users to e
   - Manage certifications
   - Track W4 information
 
-### 9. User Restaurant Access Page (`/dashboard/user-restaurant-settings`)
-- **Location**: `frontend/pages/dashboard/user-restaurant-settings.tsx`
+### 9. User Restaurant Access Page (`/dashboard/user-restaurant-access`)
+- **Location**: `frontend/pages/dashboard/user-restaurant-access.tsx`
 - **Backend Routes**: `backend/routes/user-restaurant-access.ts`
 - **Purpose**: Manage user access to restaurants
 - **Key Components**:
@@ -209,7 +213,7 @@ frontend/
 │       ├── jobs.tsx      # Job management
 │       ├── employees.tsx # Employee management
 │       ├── timecards.tsx # Time card management
-│       ├── user-restaurant-settings.tsx  # User restaurant access
+│       ├── user-restaurant-access.tsx  # User restaurant access
 │       └── general-settings.tsx  # General settings
 ├── components/           # Reusable UI components
 │   ├── auth/            # Authentication components

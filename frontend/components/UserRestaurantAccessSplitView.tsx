@@ -51,6 +51,12 @@ interface UserRestaurantAccess {
   can_edit_general_settings: boolean;
   can_edit_audit_logs: boolean;
   is_assigned: boolean;
+  users?: {
+    user_email: string;
+  };
+  restaurants?: {
+    restaurant_name: string;
+  };
 }
 
 // Permission pair type
@@ -236,30 +242,26 @@ export function UserRestaurantAccessSplitView({ canEdit = false }: { canEdit?: b
         api.get('/user-restaurant-access')
       ]);
 
-      console.log('Users:', usersResponse.data);
-      console.log('Restaurants:', restaurantsResponse.data);
-      console.log('Access List:', accessResponse.data);
+      // Data fetched successfully
 
       setUsers(usersResponse.data);
       setRestaurants(restaurantsResponse.data);
       setAccessList(accessResponse.data);
     } catch (err: any) {
-      console.error('Error fetching data:', err);
+      // Error fetching data
       setError(err.response?.data?.error || 'Failed to fetch data');
     } finally {
       setLoading(false);
     }
   };
 
-  // Add useEffect to log state changes
+  // Track selected user changes
   useEffect(() => {
-    console.log('Selected User ID:', selectedUserId);
-    console.log('Current Access List:', accessList);
     if (selectedUserId) {
-      const userAccess = accessList.filter(access => access.user_id === selectedUserId);
-      console.log('User Access Records:', userAccess);
+      // Reset restaurant selection when user changes
+      setSelectedRestaurantId(null);
     }
-  }, [selectedUserId, accessList]);
+  }, [selectedUserId]);
 
   const handleUserClick = (userId: string) => {
     if (!canEdit) return;
@@ -282,7 +284,7 @@ export function UserRestaurantAccessSplitView({ canEdit = false }: { canEdit?: b
 
     const user = users.find(u => String(u.id) === String(selectedUserId));
     if (user?.is_super_admin) {
-      alert("Cannot modify super admin permissions");
+      setError("Cannot modify super admin permissions");
       return;
     }
 
@@ -433,10 +435,9 @@ export function UserRestaurantAccessSplitView({ canEdit = false }: { canEdit?: b
       // Refresh the data
       await fetchData();
     } catch (err: any) {
-      console.error('Error updating assignment:', err);
+      // Error updating assignment
       const errorMessage = err.response?.data?.error || err.message || 'Failed to update assignment';
       setError(errorMessage);
-      alert(errorMessage);
       await fetchData();
     }
   };

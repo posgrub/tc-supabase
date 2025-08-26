@@ -42,17 +42,17 @@ router.get('/', authMiddleware, async (req: Request, res: Response) => {
     // Get all user restaurant access records for the company using Prisma ORM
     const accessList = await prisma.user_restaurant_access.findMany({
       where: {
-        restaurant: {
+        restaurants: {
           company_id: companyId
         }
       },
       include: {
-        user: {
+        users: {
           select: {
             user_email: true
           }
         },
-        restaurant: {
+        restaurants: {
           select: {
             restaurant_name: true
           }

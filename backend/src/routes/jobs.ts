@@ -120,6 +120,22 @@ router.put('/:restaurantId', authMiddleware, async (req: Request, res: Response)
       break2_required,
       break1_after,
       break2_after,
+      shortcut1_clock_in,
+      shortcut1_clock_out,
+      shortcut2_clock_in,
+      shortcut2_clock_out,
+      shortcut3_clock_in,
+      shortcut3_clock_out,
+      shortcut4_clock_in,
+      shortcut4_clock_out,
+      shortcut5_clock_in,
+      shortcut5_clock_out,
+      shortcut6_clock_in,
+      shortcut6_clock_out,
+      shortcut7_clock_in,
+      shortcut7_clock_out,
+      shortcut8_clock_in,
+      shortcut8_clock_out,
       is_admin,
       is_employee
     } = req.body;
@@ -182,6 +198,26 @@ router.put('/:restaurantId', authMiddleware, async (req: Request, res: Response)
       return res.status(404).json({ error: 'Job not found or does not belong to this restaurant' });
     }
 
+    // Ensure mutual exclusion: if is_admin is true, is_employee must be false and vice versa
+    let finalIsAdmin = is_admin;
+    let finalIsEmployee = is_employee;
+    
+    console.log('Original values - is_admin:', is_admin, 'is_employee:', is_employee);
+    
+    if (is_admin && is_employee) {
+      // If both are true, default to admin job
+      finalIsAdmin = true;
+      finalIsEmployee = false;
+      console.log('Both were true, setting admin=true, employee=false');
+    } else if (!is_admin && !is_employee) {
+      // If neither is selected, default to employee job
+      finalIsAdmin = false;
+      finalIsEmployee = true;
+      console.log('Neither was selected, setting admin=false, employee=true');
+    }
+    
+    console.log('Final values - is_admin:', finalIsAdmin, 'is_employee:', finalIsEmployee);
+
     // Update the job
     const updatedJob = await prisma.jobs.update({
       where: { jobs_id: parseInt(jobs_id) },
@@ -206,8 +242,24 @@ router.put('/:restaurantId', authMiddleware, async (req: Request, res: Response)
         break2_required: parseInt(break2_required),
         break1_after: parseInt(break1_after),
         break2_after: parseInt(break2_after),
-        is_admin,
-        is_employee
+        shortcut1_clock_in,
+        shortcut1_clock_out,
+        shortcut2_clock_in,
+        shortcut2_clock_out,
+        shortcut3_clock_in,
+        shortcut3_clock_out,
+        shortcut4_clock_in,
+        shortcut4_clock_out,
+        shortcut5_clock_in,
+        shortcut5_clock_out,
+        shortcut6_clock_in,
+        shortcut6_clock_out,
+        shortcut7_clock_in,
+        shortcut7_clock_out,
+        shortcut8_clock_in,
+        shortcut8_clock_out,
+        is_admin: finalIsAdmin,
+        is_employee: finalIsEmployee
       }
     });
 

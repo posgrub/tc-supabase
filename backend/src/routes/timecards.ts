@@ -291,16 +291,16 @@ router.get('/:restaurantId/:employeeId', async (req, res) => {
           .map(v => (v !== undefined && v !== null) ? Number(v) : 0).reduce((a, b) => a + b, 0),
         total_pay: card.cost !== undefined && card.cost !== null ? Number(card.cost) : 0
       };
-      // Type guard for owner
-      const hasOwnerFields = (emp: any): emp is { first_name: string; last_name: string; employee_id: number|string } =>
+      // Type guard for employees
+      const hasEmployeeFields = (emp: any): emp is { first_name: string; last_name: string; employee_id: number|string } =>
         emp && typeof emp === 'object' && 'first_name' in emp && 'last_name' in emp && 'employee_id' in emp;
-      if ('owner' in card && hasOwnerFields(card.owner)) {
+      if ('employees' in card && hasEmployeeFields(card.employees)) {
         return {
           ...base,
           employees: {
-            first_name: card.owner.first_name ?? '',
-            last_name: card.owner.last_name ?? '',
-            employee_id: card.owner.employee_id?.toString() ?? ''
+            first_name: card.employees.first_name ?? '',
+            last_name: card.employees.last_name ?? '',
+            employee_id: card.employees.employee_id?.toString() ?? ''
           }
         };
       } else {
@@ -1431,10 +1431,130 @@ function convertBigInts(obj: any): any {
   return obj;
 }
 
+// Add this function after the existing helper functions and before the routes
+async function checkGracePeriodApproval(
+  employeeId: number,
+  jobId: number,
+  punchTime: Date,
+  isPunchIn: boolean,
+  restaurantId: number
+): Promise<{ requiresApproval: boolean; reason: string; gracePeriodMinutes: number }> {
+  try {
+    // Get employee details to check if they have admin privileges
+    const employee = await prisma.employees.findUnique({
+      where: { employee_id: employeeId },
+      select: { 
+        employee_id: true,
+        job1: true, job2: true, job3: true, job4: true, job5: true, job6: true,
+        pay_rate1: true, pay_rate2: true, pay_rate3: true, pay_rate4: true, pay_rate5: true, pay_rate6: true
+      }
+    });
+
+    if (!employee) {
+      return { requiresApproval: false, reason: '', gracePeriodMinutes: 0 };
+    }
+
+    // Get job details including grace periods
+    const job = await prisma.jobs.findUnique({
+      where: { jobs_id: jobId },
+      select: {
+        grace_periods_early_in: true,
+        grace_periods_early_out: true,
+        grace_periods_late_in: true,
+        grace_periods_late_out: true,
+        is_admin: true
+      }
+    });
+
+    if (!job) {
+      return { requiresApproval: false, reason: '', gracePeriodMinutes: 0 };
+    }
+
+    // Check if employee has admin privileges for this job
+    let hasAdminPrivileges = false;
+    for (let i = 1; i <= 6; i++) {
+      const jobKey = `job${i}` as keyof typeof employee;
+      if (employee[jobKey] === jobId && job.is_admin) {
+        hasAdminPrivileges = true;
+        break;
+      }
+    }
+
+    // If employee has admin privileges, no approval needed
+    if (hasAdminPrivileges) {
+      return { requiresApproval: false, reason: '', gracePeriodMinutes: 0 };
+    }
+
+    // Get restaurant settings for timezone
+    const settings = await prisma.restaurant_settings.findUnique({
+      where: { restaurant_id: restaurantId },
+      select: { time_zone: true }
+    });
+
+    const timeZone = (settings?.time_zone || 'UTC').replace('_', '/');
+    const punchTimeTz = DateTime.fromJSDate(punchTime).setZone(timeZone);
+    
+    // Get the scheduled time for this employee (assuming 9 AM start for now)
+    // In a real system, you'd get this from a schedule table
+    const scheduledTime = punchTimeTz.set({ hour: 9, minute: 0, second: 0, millisecond: 0 });
+    
+    let gracePeriodMinutes = 0;
+    let reason = '';
+
+    if (isPunchIn) {
+      // Check early punch in
+      if (punchTimeTz < scheduledTime) {
+        const earlyMinutes = scheduledTime.diff(punchTimeTz, 'minutes').minutes;
+        if (earlyMinutes <= (job.grace_periods_early_in || 0)) {
+          gracePeriodMinutes = earlyMinutes;
+          reason = `Early punch in (${earlyMinutes.toFixed(0)} minutes early)`;
+        }
+      }
+      // Check late punch in
+      else if (punchTimeTz > scheduledTime) {
+        const lateMinutes = punchTimeTz.diff(scheduledTime, 'minutes').minutes;
+        if (lateMinutes <= (job.grace_periods_late_in || 0)) {
+          gracePeriodMinutes = lateMinutes;
+          reason = `Late punch in (${lateMinutes.toFixed(0)} minutes late)`;
+        }
+      }
+    } else {
+      // Check early punch out
+      if (punchTimeTz < scheduledTime.plus({ hours: 8 })) { // Assuming 8-hour shift
+        const earlyMinutes = scheduledTime.plus({ hours: 8 }).diff(punchTimeTz, 'minutes').minutes;
+        if (earlyMinutes <= (job.grace_periods_early_out || 0)) {
+          gracePeriodMinutes = earlyMinutes;
+          reason = `Early punch out (${earlyMinutes.toFixed(0)} minutes early)`;
+        }
+      }
+      // Check late punch out
+      else if (punchTimeTz > scheduledTime.plus({ hours: 8 })) {
+        const lateMinutes = punchTimeTz.diff(scheduledTime.plus({ hours: 8 }), 'minutes').minutes;
+        if (lateMinutes <= (job.grace_periods_late_out || 0)) {
+          gracePeriodMinutes = lateMinutes;
+          reason = `Late punch out (${lateMinutes.toFixed(0)} minutes late)`;
+        }
+      }
+    }
+
+    const requiresApproval = gracePeriodMinutes > 0;
+    
+    return {
+      requiresApproval,
+      reason: requiresApproval ? reason : '',
+      gracePeriodMinutes: Math.round(gracePeriodMinutes)
+    };
+
+  } catch (error) {
+    console.error('Error checking grace period approval:', error);
+    return { requiresApproval: false, reason: '', gracePeriodMinutes: 0 };
+  }
+}
+
 // Punch In/Out by PIN
 router.post('/punch', async (req, res) => {
   try {
-    const { pin, restaurant_id, jobs_id } = req.body;
+    const { pin, restaurant_id, jobs_id, managerApproved } = req.body;
     if (!pin || !restaurant_id) {
       return res.status(400).json({ error: 'PIN and restaurant_id are required' });
     }
@@ -1477,6 +1597,26 @@ router.post('/punch', async (req, res) => {
       if (!jobId || !payRate || !hasJob) {
         return res.status(400).json({ error: 'You must select a valid job assigned to this employee to clock in.' });
       }
+
+      // Check if grace period approval is required
+      const gracePeriodCheck = await checkGracePeriodApproval(
+        employee.employee_id,
+        jobId,
+        new Date(),
+        true, // isPunchIn
+        Number(restaurant_id)
+      );
+
+      if (gracePeriodCheck.requiresApproval && !managerApproved) {
+        return res.status(403).json({ 
+          error: 'Manager approval required',
+          requiresApproval: true,
+          reason: gracePeriodCheck.reason,
+          gracePeriodMinutes: gracePeriodCheck.gracePeriodMinutes,
+          message: `This punch requires manager approval: ${gracePeriodCheck.reason}`
+        });
+      }
+
       // 2. Build the full time card data object (all fields, as in POST /timecards)
       // Use the provided time_in from the frontend if present, otherwise use server time
       let isoNow = req.body.time_in;
@@ -1683,6 +1823,26 @@ router.post('/punch', async (req, res) => {
       if (!job) {
         return res.status(400).json({ error: 'Invalid job ID' });
       }
+
+      // Check if grace period approval is required for punch out
+      const gracePeriodCheck = await checkGracePeriodApproval(
+        employee.employee_id,
+        Number(openTimeCard.jobs_id),
+        timeOut,
+        false, // isPunchIn = false for punch out
+        Number(restaurant_id)
+      );
+
+      if (gracePeriodCheck.requiresApproval && !managerApproved) {
+        return res.status(403).json({ 
+          error: 'Manager approval required',
+          requiresApproval: true,
+          reason: gracePeriodCheck.reason,
+          gracePeriodMinutes: gracePeriodCheck.gracePeriodMinutes,
+          message: `This punch requires manager approval: ${gracePeriodCheck.reason}`
+        });
+      }
+
       // Get restaurant timezone
       const timeZone = await getRestaurantTimeZone(Number(restaurant_id));
       // Parse time_in
@@ -2165,7 +2325,7 @@ router.get('/overtime/:restaurantId', authenticateToken, async (req: Authenticat
       },
       include: {
         jobs: true,
-        owner: true
+        employees: true
       }
     });
 
@@ -2202,7 +2362,7 @@ router.get('/overtime/:restaurantId', authenticateToken, async (req: Authenticat
 
       return {
         time_card_id: card.time_card_id.toString(),
-        employee_name: card.owner ? `${card.owner.first_name} ${card.owner.last_name}` : '',
+        employee_name: card.employees ? `${card.employees.first_name} ${card.employees.last_name}` : '',
         job_title: card.jobs?.name ?? '',
         date: card.time_in,
         total_hours: totalHours,
@@ -2253,14 +2413,14 @@ router.get('/export/:restaurantId', authenticateToken, async (req: Authenticated
       },
       include: {
         jobs: true,
-        owner: true
+        employees: true
       }
     });
 
     // Process the data for export
     const exportData = timeCards.map(card => ({
       time_card_id: card.time_card_id.toString(),
-      employee_name: `${card.owner?.first_name ?? ''} ${card.owner?.last_name ?? ''}`.trim(),
+      employee_name: `${card.employees?.first_name ?? ''} ${card.employees?.last_name ?? ''}`.trim(),
       job_title: card.jobs?.name ?? '',
       date: card.time_in,
       time_in: card.time_in,
@@ -2339,7 +2499,7 @@ router.get('/:restaurantId', async (req, res) => {
       },
       include: {
         jobs: true,
-        owner: true
+        employees: true
       }
     });
 
@@ -2350,7 +2510,7 @@ router.get('/:restaurantId', async (req, res) => {
         time_in: timeCards[0].time_in,
         time_out: timeCards[0].time_out,
         job_name: timeCards[0].jobs?.name,
-        employee_name: `${timeCards[0].owner?.first_name} ${timeCards[0].owner?.last_name}`
+        employee_name: `${timeCards[0].employees?.first_name} ${timeCards[0].employees?.last_name}`
       });
     }
 
@@ -2371,16 +2531,16 @@ router.get('/:restaurantId', async (req, res) => {
           .map(v => (v !== undefined && v !== null) ? Number(v) : 0).reduce((a, b) => a + b, 0),
         total_pay: card.cost !== undefined && card.cost !== null ? Number(card.cost) : 0
       };
-      // Type guard for owner
-      const hasOwnerFields = (emp: any): emp is { first_name: string; last_name: string; employee_id: number|string } =>
+      // Type guard for employees
+      const hasEmployeeFields = (emp: any): emp is { first_name: string; last_name: string; employee_id: number|string } =>
         emp && typeof emp === 'object' && 'first_name' in emp && 'last_name' in emp && 'employee_id' in emp;
-      if ('owner' in card && hasOwnerFields(card.owner)) {
+      if ('employees' in card && hasEmployeeFields(card.employees)) {
         return {
           ...base,
           employees: {
-            first_name: card.owner.first_name ?? '',
-            last_name: card.owner.last_name ?? '',
-            employee_id: card.owner.employee_id?.toString() ?? ''
+            first_name: card.employees.first_name ?? '',
+            last_name: card.employees.last_name ?? '',
+            employee_id: card.employees.employee_id?.toString() ?? ''
           }
         };
       } else {
@@ -2396,6 +2556,76 @@ router.get('/:restaurantId', async (req, res) => {
     console.error('Error fetching all time cards:', error);
     console.groupEnd();
     res.status(500).json({ error: 'Failed to fetch all time cards' });
+  }
+});
+
+// Manager approval for grace period punches
+router.post('/manager-approval', async (req, res) => {
+  try {
+    const { employeePin, managerPin, restaurant_id, jobs_id, action, time_in, time_out } = req.body;
+    
+    if (!employeePin || !managerPin || !restaurant_id || !action || !['punch_in', 'punch_out'].includes(action)) {
+      return res.status(400).json({ error: 'Employee PIN, manager PIN, restaurant_id, and valid action are required' });
+    }
+
+    // Verify manager PIN (assuming managers have a special PIN format or are stored differently)
+    // For now, we'll check if the manager PIN matches any employee with admin privileges
+    const manager = await prisma.employees.findFirst({
+      where: {
+        access_code: managerPin,
+        restaurant_id: Number(restaurant_id),
+        status: 'Active',
+      },
+      include: {
+        // Check if any of their jobs have admin privileges
+        jobs_employees_job1Tojobs: { select: { is_admin: true } },
+        jobs_employees_job2Tojobs: { select: { is_admin: true } },
+        jobs_employees_job3Tojobs: { select: { is_admin: true } },
+        jobs_employees_job4Tojobs: { select: { is_admin: true } },
+        jobs_employees_job5Tojobs: { select: { is_admin: true } },
+        jobs_employees_job6Tojobs: { select: { is_admin: true } },
+      }
+    });
+
+    if (!manager) {
+      return res.status(404).json({ error: 'Manager not found' });
+    }
+
+    // Check if manager has admin privileges for any job
+    const hasAdminPrivileges = [
+      manager.jobs_employees_job1Tojobs?.is_admin,
+      manager.jobs_employees_job2Tojobs?.is_admin,
+      manager.jobs_employees_job3Tojobs?.is_admin,
+      manager.jobs_employees_job4Tojobs?.is_admin,
+      manager.jobs_employees_job5Tojobs?.is_admin,
+      manager.jobs_employees_job6Tojobs?.is_admin,
+    ].some(Boolean);
+
+    if (!hasAdminPrivileges) {
+      return res.status(403).json({ error: 'Manager does not have admin privileges' });
+    }
+
+    // Now proceed with the approved punch
+    if (action === 'punch_in') {
+      // Call the regular punch logic but skip grace period check
+      // We'll need to modify the punch endpoint to accept a managerApproved flag
+      return res.status(200).json({ 
+        message: 'Manager approval granted for punch in',
+        managerApproved: true,
+        action: 'punch_in'
+      });
+    } else if (action === 'punch_out') {
+      // Call the regular punch out logic but skip grace period check
+      return res.status(200).json({ 
+        message: 'Manager approval granted for punch out',
+        managerApproved: true,
+        action: 'punch_out'
+      });
+    }
+
+  } catch (error) {
+    console.error('Error in manager approval:', error);
+    res.status(500).json({ error: 'Failed to process manager approval' });
   }
 });
 

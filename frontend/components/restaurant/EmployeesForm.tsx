@@ -321,6 +321,20 @@ const convertNumToSkillLevel = (num: string): skill_level => {
   }
 };
 
+// Helper function to format job display
+const formatJobDisplay = (jobId: string | null | undefined, jobs: Job[]): string => {
+  if (!jobId) return '<empty>';
+  const job = jobs.find(j => j.jobs_id === jobId);
+  return job ? `#${job.job_number} - ${job.name}` : '<empty>';
+};
+
+// Helper function to format job display with HTML (for styling)
+const formatJobDisplayHTML = (jobId: string | null | undefined, jobs: Job[]): string => {
+  if (!jobId) return '<span class="text-gray-400 italic">&lt;empty&gt;</span>';
+  const job = jobs.find(j => j.jobs_id === jobId);
+  return job ? `#${job.job_number} - ${job.name}` : '<span class="text-gray-400 italic">&lt;empty&gt;</span>';
+};
+
 // Update the validation function
 const validateSkillLevel = (level: string): skill_level => {
   return convertToSkillLevel(level);
@@ -1467,14 +1481,23 @@ export function EmployeesForm({ canEdit }: EmployeesFormProps) {
               onClick={() => handleSelect(employee)}
             >
               <div className="flex justify-between items-center">
-                <div>
-                  <h4 className="text-sm font-medium text-gray-900">
-                    {employee.first_name} {employee.last_name}
-                  </h4>
-                  <p className="text-sm text-gray-500">
-                    {jobs.find(j => j.jobs_id === employee.job1)?.name || 'No primary job'}
-                  </p>
-                </div>
+                                 <div>
+                   <h4 className="text-sm font-medium text-gray-900">
+                     {employee.first_name} {employee.last_name}
+                   </h4>
+                                       <p className="text-sm text-gray-500">
+                      {(() => {
+                        const assignedJobs = [employee.job1, employee.job2, employee.job3, employee.job4, employee.job5, employee.job6]
+                          .filter(jobId => jobId).length;
+                        
+                        if (assignedJobs === 1) {
+                          return <span className="text-green-600">1 job assigned</span>;
+                        } else {
+                          return <span className="text-blue-600">{assignedJobs} jobs assigned</span>;
+                        }
+                      })()}
+                    </p>
+                 </div>
                 <span className={`px-2 py-1 text-xs rounded-full ${
                   employee.status === 'Active' ? 'bg-green-100 text-green-800' :
                   employee.status === 'Inactive' ? 'bg-yellow-100 text-yellow-800' :
@@ -2188,7 +2211,11 @@ export function EmployeesForm({ canEdit }: EmployeesFormProps) {
                 <div className="mb-6 bg-gray-50 p-4 rounded-lg">
                   <h3 className="text-lg font-semibold mb-3 text-gray-900 border-b pb-2">Jobs & Pay Rates</h3>
                   <div className="grid grid-cols-2 gap-4">
-                {[1, 2, 3, 4, 5, 6].map((num) => (
+                {[1, 2, 3, 4, 5, 6].map((num) => {
+                  const currentJobId = watch(`job${num}` as keyof FormData);
+                  const currentJob = jobs.find(job => job.jobs_id === currentJobId);
+                  
+                  return (
                       <div key={`job${num}`} className="flex items-center gap-2 bg-white p-2 rounded shadow-sm">
                         <div className="flex-grow">
                       <select
@@ -2196,13 +2223,20 @@ export function EmployeesForm({ canEdit }: EmployeesFormProps) {
                             className="w-full rounded border-gray-300 text-sm focus:ring-blue-500 focus:border-blue-500"
                         disabled={!canEdit}
                       >
-                            <option value="">Job {num}</option>
-                            {jobs.map((job) => (
-                          <option key={job.jobs_id} value={job.jobs_id}>
-                                {job.name}
-                          </option>
-                        ))}
+                            <option value="">&lt;empty&gt;</option>
+                            {jobs
+                              .sort((a, b) => a.job_number - b.job_number)
+                              .map((job) => (
+                                <option key={job.jobs_id} value={job.jobs_id}>
+                                  #{job.job_number} - {job.name}
+                                </option>
+                              ))}
                       </select>
+                                             {currentJob && (
+                         <div className="text-xs text-gray-500 mt-1">
+                           Current: #{currentJob.job_number} - {currentJob.name}
+                         </div>
+                       )}
                     </div>
                         <div className="w-28">
                       <input
@@ -2215,7 +2249,7 @@ export function EmployeesForm({ canEdit }: EmployeesFormProps) {
                       />
                     </div>
                   </div>
-                ))}
+                )})}
                   </div>
               </div>
 
